@@ -40,7 +40,8 @@
 - 🎰 **The rules of the original.** The three discs carry its symbols in its order. The left disc turns once more if you
   like, wins climb a ladder if you press while the light is right, and half of a big win can be put aside.
 - 🎵 **Its notes.** Every step of the ladder has its own pair of tones, and they rise with the money. They were
-  measured on a recording of a real machine, as were the tunes for a draw, a win taken and a win lost.
+  measured on recordings of two real machines, as were the tunes for a draw, a win taken and a win lost. Reach 50
+  special games and it plays the "Ode to Joy", as the real one does.
 - ⏱️ **Its pace.** A game takes 15 seconds, as the law then asked. **Quick** in the settings shortens the wait.
 - 💡 **Lamps, drums and coins.** Lamps warm up and fade, the counter of special games rolls, the credit clunks
   up ten pfennigs at a time.
@@ -116,16 +117,17 @@ make install    # on a Mac: put it in Applications
 
 ## What is true, and what is a guess
 
-The rules come from collectors' descriptions of the machine. The discs, times and notes come from a recording.
+The rules come from collectors' descriptions of the machine. The discs come from a recording of one
+machine; notes and times also from a recording of a second one, which plays the same pitches a little slower.
 Three things could not be read or heard there, and are guesses:
 
 - the chances in the draws on the two ladders (those in the ring are printed on the glass),
-- the notes of the steps from the sixth upwards, which go on in the same way,
+- the notes when you risk 50 special games for 100, or 40 for 90: no recording shows it,
 - the exact chance of each stop of a disc: here every stop is equally likely.
 
 One thing is different on purpose: here the light that is lit when you press Risiko decides. In the recording it
 doesn't seem to, as presses on the same note won and lost, and a patent of the maker from 1984 lets a random generator
-decide. The notes keep the even beat of the recording on every step. The Risiko-Automatik still has an even chance.
+decide. The notes keep the even beat of the recordings on every step. The Risiko-Automatik still has an even chance.
 
 If you never risk, or leave it to the automatic, the machine gives back about 88 to 93 of every 100 DM. If you always
 risk without looking, you get back very little; if you hit the light every time, over 400. `make payback` plays 60,000

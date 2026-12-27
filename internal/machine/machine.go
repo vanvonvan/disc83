@@ -344,17 +344,17 @@ const (
 	ticksRight   = 58
 	ticksMiddle  = 96
 	ticksJudged  = 18
-	ticksRisk    = 243 // six times both notes, then the win is taken
-	ticksOwnRisk = 135 // the Risiko-Automatik presses after this
+	ticksRisk    = 279 // six times both notes, then the win is taken
+	ticksOwnRisk = 155 // the Risiko-Automatik presses after this
 	ticksFlip    = 6
 	ticksGame    = 906 // a game lasts at least 15 seconds
 	ticksPrice   = 360 // when the first 10 pfennigs of the price go
-	PickUp       = 15  // the note before the first two
+	PickUp       = 18  // the note before the first two
 	Clunk        = 12  // between two steps of a counter
 	Speed        = 0.2
 	DrawStep     = 7
-	DrawTicks    = 126 // as long as its tune
-	BlinkTicks   = 20
+	DrawTicks    = 138 // as long as its tune
+	BlinkTicks   = 23
 )
 
 func (m *Machine) begin() {

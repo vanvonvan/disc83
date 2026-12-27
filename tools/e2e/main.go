@@ -133,8 +133,9 @@ func (h *host) tone(ticks int, freqs []float64) []float64 {
 	return out
 }
 
-// rungs are the two notes of the first five steps, measured on the machine.
-var rungs = [][2]float64{{113, 133.8}, {126.4, 150.3}, {168.8, 200.7}, {225.6, 267.8}, {300.4, 357.8}}
+// rungs are the two notes of the first eight steps, measured on the machine.
+var rungs = [][2]float64{{113, 133.8}, {126.4, 150.3}, {168.8, 200.7}, {225.6, 267.8}, {300.4, 357.8},
+	{401.2, 535.8}, {507, 601}, {601, 715}}
 
 func (h *host) play() error {
 	scale := ebiten.Monitor().DeviceScaleFactor()
@@ -172,7 +173,9 @@ func (h *host) play() error {
 		}
 		weaker := min(got[h.rung*2-2], got[h.rung*2-1])
 		for i, l := range got {
-			mine := i/2 == h.rung-1
+			// Two steps may share a note, as 7 and 8 do on the machine.
+			f := rungs[i/2][i%2]
+			mine := f == rungs[h.rung-1][0] || f == rungs[h.rung-1][1]
 			if mine && l < 0.0005 || !mine && l > weaker/2 {
 				return fmt.Errorf("step %d of the ladder: %.0f Hz at %.4f; all: %.4f", h.rung, harmonics[2*i]/3, l, got)
 			}
@@ -330,5 +333,5 @@ func main() {
 			log.Fatalf("start %d: %s", r, out)
 		}
 	}
-	fmt.Println("ok: a first start, coin, discs, menu, mute, quit, saved; and each of the first five steps of the ladder plays its own two notes")
+	fmt.Println("ok: a first start, coin, discs, menu, mute, quit, saved; and each of the first eight steps of the ladder plays its own two notes")
 }

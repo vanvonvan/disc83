@@ -1,5 +1,5 @@
 // Package sound makes the machine's sounds. Every pitch and length in Notes
-// was measured in a recording of a real one: it plays square waves through a
+// was measured in recordings of two real ones, which agree on every pitch: it plays square waves through a
 // small speaker that swallows their lowest part. Nothing recorded is used.
 package sound
 
@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"math"
 	"math/rand/v2"
+	"slices"
 	"sync"
 
 	"github.com/vanvonvan/disc83/internal/machine"
@@ -21,8 +22,8 @@ const tick = Rate / 60
 // and a high one in turn. They climb with the money.
 type Rung struct{ PickUp, Low, High float64 }
 
-// The notes, in Hz. Rungs 1 to 5 are measured, on both ladders; the recording
-// never goes higher, so 6 to 9 go on upwards in the same way (a guess).
+// The notes, in Hz, by rung of the left ladder. 1 to 8 are measured; nobody
+// risks 50 special games in a recording, so 9 goes on upwards (a guess).
 var (
 	Rungs = []Rung{
 		1: {84.4, 113, 133.8},
@@ -30,21 +31,49 @@ var (
 		3: {133.8, 168.8, 200.7},
 		4: {178.7, 225.6, 267.8},
 		5: {200.7, 300.4, 357.8},
-		6: {267.8, 357.8, 425.4},
-		7: {300.4, 401.2, 477},
-		8: {357.8, 450.7, 535.8},
-		9: {401.2, 535.8, 637},
+		6: {267.8, 401.2, 535.8},
+		7: {357.8, 507, 601},
+		8: {401.2, 601, 715},
+		9: {507, 715, 802.5},
 	}
 	DrawTune = []float64{535.8, 450.7, 357.8, 601, 478, 357.8, 535.8, 450.7, 357.8, 401.2, 338.2, 267.8}
 	TakeTune = []float64{535.8, 675.5, 802.5, 1071.5}
 	LoseTune = []float64{200.7, 178.7, 150.3}
 )
 
+// RungOf gives the notes of a rung. From 10 special games up, the right ladder
+// sounds like the next higher rung of the left one: 10 like 12, and 20 like 25.
+func RungOf(side machine.Side, level int) Rung {
+	if side == machine.RightSide && level >= 6 {
+		level++
+	}
+	return Rungs[min(max(level, 1), len(Rungs)-1)]
+}
+
+// Beat is one note of a tune: its pitch, and its length in beats.
+type Beat struct{ Freq, Beats float64 }
+
+// JackpotTune is Beethoven's "Ode to Joy", as the machine plays it for 45 or 50
+// special games.
+var JackpotTune = func() []Beat {
+	const g, c, d, e, f, h = 200.7, 267.8, 300.4, 337.5, 357.8, 401.2 // h is the high g
+	line := []Beat{{e, 1}, {e, 1}, {f, 1}, {h, 1}, {h, 1}, {f, 1}, {e, 1}, {d, 1}, {c, 1}, {c, 1}, {d, 1}, {e, 1}}
+	half := append(slices.Clone(line), Beat{e, 1.5}, Beat{d, 0.5}, Beat{d, 2})
+	full := append(slices.Clone(line), Beat{d, 1.5}, Beat{c, 0.5}, Beat{c, 2})
+	middle := []Beat{{d, 1}, {d, 1}, {e, 1}, {c, 1}, {d, 1}, {e, 0.5}, {f, 0.5}, {e, 1}, {c, 1},
+		{d, 1}, {e, 0.5}, {f, 0.5}, {e, 1}, {d, 1}, {c, 1}, {d, 1}, {g, 2}}
+	return slices.Concat(half, full, middle, full)
+}()
+
+// jackpot is from how many special games on the tune is played. Between 5 and
+// 45 nothing is recorded.
+const jackpot = 40
+
 // Lengths in ticks of a sixtieth of a second.
 const (
-	drawNote = 10.2
-	takeNote = 10.2
-	loseNote = 20.2
+	drawNote = 11.5
+	takeNote = 11.5
+	loseNote = 23
 	offerOn  = 14.5
 )
 
@@ -196,9 +225,9 @@ func (e *Engine) Events(evs []machine.Event, m *machine.Machine) {
 			}
 		case machine.EvRung:
 			e.hush(piezo)
-			e.note(Rungs[min(ev.N, len(Rungs)-1)].PickUp, 0, machine.PickUp-1)
+			e.note(RungOf(m.Side, ev.N).PickUp, 0, machine.PickUp-4)
 		case machine.EvOffer:
-			r := Rungs[min(max(m.Level, 1), len(Rungs)-1)]
+			r := RungOf(m.Side, m.Level)
 			f := r.Low
 			if ev.N == 1 {
 				f = r.High
@@ -209,12 +238,20 @@ func (e *Engine) Events(evs []machine.Event, m *machine.Machine) {
 			e.tune(LoseTune, 0, loseNote, 17)
 		case machine.EvTaken:
 			e.hush(piezo)
+			if m.OwedSG >= jackpot {
+				at := 0.0
+				for _, b := range JackpotTune {
+					e.note(b.Freq, at, 0.63*b.Beats*machine.BlinkTicks)
+					at += b.Beats * machine.BlinkTicks
+				}
+				break
+			}
 			// Once for money, and on and on while special games are counted.
 			n := 1
 			if g := m.OwedSG; g > 0 {
-				n = min(max((g*machine.Clunk+30)/41, 1), 20)
+				n = min(max((g*machine.Clunk+30)/46, 1), 20)
 				if m.Quick {
-					n = min(max((g*4+30)/41, 1), 8)
+					n = min(max((g*4+30)/46, 1), 8)
 				}
 			}
 			for i := range n {

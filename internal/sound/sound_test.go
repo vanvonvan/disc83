@@ -75,7 +75,7 @@ func TestNotesClimbWithTheMoney(t *testing.T) {
 
 func TestPitchesAsMeasured(t *testing.T) {
 	t.Parallel()
-	for i := 1; i <= 5; i++ {
+	for i := 1; i <= 8; i++ {
 		t.Run(fmt.Sprint("rung ", i), func(t *testing.T) {
 			t.Parallel()
 			e := New(1)
@@ -110,6 +110,38 @@ func TestPitchesAsMeasured(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// The right ladder's 10 and 20 sound like the left one's 12 and 25.
+func TestRightLadder(t *testing.T) {
+	t.Parallel()
+	for level, want := range map[int]int{1: 1, 5: 5, 6: 7, 7: 8, 8: 9} {
+		if RungOf(machine.RightSide, level) != Rungs[want] {
+			t.Errorf("rung %d on the right doesn't sound like %d on the left", level, want)
+		}
+	}
+}
+
+func TestJackpotTune(t *testing.T) {
+	t.Parallel()
+	e := New(1)
+	e.Events([]machine.Event{{Kind: machine.EvTaken}}, &machine.Machine{Level: 9, OwedSG: 50})
+	beats := 0.0
+	for _, b := range JackpotTune {
+		beats += b.Beats
+	}
+	if beats != 64 {
+		t.Fatalf("%v beats, want 16 bars of 4", beats)
+	}
+	x := play(e, beats*machine.BlinkTicks/60)
+	at := 0.0
+	for i, b := range JackpotTune {
+		from := int((at*machine.BlinkTicks + 1.5) * tick)
+		if got := pitch(x[from : from+5*tick]); !near(got, b.Freq) {
+			t.Errorf("note %d sounds at %.1f Hz, want %.1f", i+1, got, b.Freq)
+		}
+		at += b.Beats
 	}
 }
 
