@@ -2,7 +2,9 @@ package sound
 
 import (
 	"encoding/binary"
+	"fmt"
 	"math"
+	"math/cmplx"
 	"testing"
 
 	"github.com/vanvonvan/disc83/internal/machine"
@@ -28,14 +30,16 @@ func rms(x []float64) float64 {
 
 // level is how much of frequency f is in x.
 func level(x []float64, f float64) float64 {
-	var re, im float64
-	for i, v := range x {
-		w := 0.5 - 0.5*math.Cos(2*math.Pi*float64(i)/float64(len(x)))
-		s, c := math.Sincos(2 * math.Pi * f * float64(i) / Rate)
-		re += v * w * c
-		im += v * w * s
+	// Turning a pointer a little each sample is much quicker than a sine each.
+	turn := cmplx.Rect(1, 2*math.Pi*f/Rate)
+	fade := cmplx.Rect(1, 2*math.Pi/float64(len(x)))
+	at, w, sum := complex(1, 0), complex(1, 0), complex(0, 0)
+	for _, v := range x {
+		sum += complex(v*(0.5-0.5*real(w)), 0) * at
+		at *= turn
+		w *= fade
 	}
-	return math.Hypot(re, im) / float64(len(x)) * 4
+	return cmplx.Abs(sum) / float64(len(x)) * 4
 }
 
 // pitch finds the note whose odd overtones are strongest in x.
@@ -72,15 +76,18 @@ func TestNotesClimbWithTheMoney(t *testing.T) {
 func TestPitchesAsMeasured(t *testing.T) {
 	t.Parallel()
 	for i := 1; i <= 5; i++ {
-		e := New(1)
-		m := &machine.Machine{Level: i}
-		for n, want := range []float64{Rungs[i].Low, Rungs[i].High} {
-			e.Events([]machine.Event{{Kind: machine.EvOffer, N: n}}, m)
-			x := play(e, 20.0/60)
-			if got := pitch(x[Rate/50 : Rate/5]); !near(got, want) {
-				t.Errorf("rung %d note %d sounds at %.1f Hz, want %.1f", i, n, got, want)
+		t.Run(fmt.Sprint("rung ", i), func(t *testing.T) {
+			t.Parallel()
+			e := New(1)
+			m := &machine.Machine{Level: i}
+			for n, want := range []float64{Rungs[i].Low, Rungs[i].High} {
+				e.Events([]machine.Event{{Kind: machine.EvOffer, N: n}}, m)
+				x := play(e, 20.0/60)
+				if got := pitch(x[Rate/50 : Rate/5]); !near(got, want) {
+					t.Errorf("note %d sounds at %.1f Hz, want %.1f", n, got, want)
+				}
 			}
-		}
+		})
 	}
 	for name, c := range map[string]struct {
 		ev   machine.Event
@@ -91,15 +98,18 @@ func TestPitchesAsMeasured(t *testing.T) {
 		"lose": {machine.Event{Kind: machine.EvLost}, LoseTune, loseNote},
 		"take": {machine.Event{Kind: machine.EvTaken}, TakeTune, takeNote},
 	} {
-		e := New(1)
-		e.Events([]machine.Event{c.ev}, &machine.Machine{Level: 1})
-		x := play(e, float64(len(c.tune))*c.each/60)
-		for i, want := range c.tune {
-			from := int((float64(i)*c.each + 2) * tick)
-			if got := pitch(x[from : from+5*tick]); !near(got, want) {
-				t.Errorf("%s, note %d sounds at %.1f Hz, want %.1f", name, i+1, got, want)
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := New(1)
+			e.Events([]machine.Event{c.ev}, &machine.Machine{Level: 1})
+			x := play(e, float64(len(c.tune))*c.each/60)
+			for i, want := range c.tune {
+				from := int((float64(i)*c.each + 2) * tick)
+				if got := pitch(x[from : from+5*tick]); !near(got, want) {
+					t.Errorf("note %d sounds at %.1f Hz, want %.1f", i+1, got, want)
+				}
 			}
-		}
+		})
 	}
 }
 
