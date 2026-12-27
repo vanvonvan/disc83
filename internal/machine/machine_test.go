@@ -1,0 +1,427 @@
+package machine
+
+import (
+	"encoding/json"
+	"testing"
+)
+
+func TestDiscsAreWhatTheVideoShows(t *testing.T) {
+	for d, n := range map[int]int{Left: 3, Right: 3, Middle: 1} {
+		suns := 0
+		for i := range Stops {
+			if Top(d, i) == Sun {
+				suns++
+			}
+		}
+		if suns != n {
+			t.Errorf("disc %d has %d suns, want %d", d, suns, n)
+		}
+	}
+	for _, d := range []int{Left, Right} {
+		for i := range Stops {
+			if Bottom(d, i) == Disc && Top(d, i) != Sun {
+				t.Errorf("disc %d: the DISC sign at stop %d isn't under a sun", d, i)
+			}
+		}
+	}
+	// The three stops of the video: what stood on the discs, and what it gave.
+	find := func(d int, top, bottom Sym) int {
+		for i := range Stops {
+			if Top(d, i) == top && (d == Middle || Bottom(d, i) == bottom) {
+				return i
+			}
+		}
+		t.Fatalf("disc %d has no stop %d over %d", d, top, bottom)
+		return 0
+	}
+	if r := Judge(find(Left, Sun, Disc), find(Middle, 80, 0), find(Right, 160, 30), 5); r.Kind != Nothing {
+		t.Errorf("first special game: %+v, want nothing", r)
+	}
+	if r := Judge(find(Left, 80, 60), 0, find(Right, 40, 30), 4); r.Kind != Three {
+		t.Errorf("second special game: %+v, want 3 DM for the striped field", r)
+	}
+	if r := Judge(find(Left, 160, 30), 5, find(Right, 160, 30), 2); r.Kind != Three {
+		t.Errorf("last special game: %+v, want 3 DM for three times 0.30", r)
+	}
+	if r := Judge(0, 0, 0, 0); r.Kind != YellowDraw || r.Side != RightSide || r.Amount != 40 {
+		t.Errorf("three times 0.40: %+v, want the right draw", r)
+	}
+}
+
+func TestSuns(t *testing.T) {
+	plain := map[int]int{Left: 3, Right: 9} // a sun without a sign below
+	sign := map[int]int{Left: 7, Right: 1}  // with one
+	for _, c := range []struct {
+		l, r int
+		kind Kind
+		side Side
+	}{
+		{plain[Left], plain[Right], RedDraw, RightSide},
+		{sign[Left], plain[Right], RedDraw, LeftSide},
+		{plain[Left], sign[Right], RedDraw, LeftSide},
+		{sign[Left], sign[Right], HoneyDraw, LeftSide},
+	} {
+		for _, counter := range []int{0, 5, 13} {
+			if got := Judge(c.l, 4, c.r, counter); got.Kind != c.kind || got.Side != c.side {
+				t.Errorf("%+v with %d games: got %+v", c, counter, got)
+			}
+		}
+	}
+	for counter, want := range map[int]Kind{13: RedDraw, 17: RedDraw, 12: Three, 1: Three, 0: YellowDraw} {
+		if got := Judge(0, 4, 2, counter); counter != 0 && got.Kind != want {
+			t.Errorf("a sun in the middle with %d games: %+v", counter, got)
+		}
+	}
+	// Two amounts possible with the joker: the higher counts.
+	if got := Judge(1, 4, 7, 0); got.Kind != Money || got.Amount != 80 {
+		t.Errorf("0.80 and 0.60 with the joker: %+v", got)
+	}
+	// Nothing in common: the sun alone counts as 0.30.
+	if got := Judge(1, 4, 0, 0); got.Amount == 30 && got.Kind != YellowDraw {
+		t.Errorf("sun alone: %+v", got)
+	}
+}
+
+func TestOddsAddUp(t *testing.T) {
+	for _, o := range [][]int{yellowOdds[0], yellowOdds[1], redOdds[0], redOdds[1], honeyOdds} {
+		sum := 0
+		for _, p := range o {
+			sum += p
+		}
+		if sum != 100 {
+			t.Errorf("%v adds up to %d", o, sum)
+		}
+	}
+	for s := range 2 {
+		if len(yellowOdds[s]) > len(Ladders[s]) || len(redOdds[s]) != len(Ladders[s]) {
+			t.Errorf("side %d: odds don't fit the ladder", s)
+		}
+	}
+	for _, n := range Honey {
+		if _, _, ok := Rung(games(n)); !ok {
+			t.Errorf("%d games are on no ladder", n)
+		}
+	}
+}
+
+// player presses buttons by a plan.
+type player func(m *Machine)
+
+func taker(m *Machine) {
+	if m.Phase == Risk && m.T > 0 {
+		m.Press(StopAll)
+	}
+}
+
+func gambler(m *Machine) {
+	if m.Phase == Risk && m.T > 0 {
+		m.Press(RiskLeft + Button(m.Side)*4)
+	}
+}
+
+// smart starts the left disc again unless it shows a sun, takes special games.
+func smart(m *Machine) {
+	m.AutoStart = true
+	if m.Phase == Risk && m.T > 0 {
+		if m.Prize().Games > 0 {
+			m.Press(StopAll)
+		} else {
+			m.Press(RiskLeft + Button(m.Side)*4)
+		}
+	}
+}
+
+func run(t testing.TB, m *Machine, n int, p player) {
+	start := m.Stats.Games
+	for ticks := 0; m.Stats.Games-start < n || m.Phase != Idle && m.Phase != SpinLeft; ticks++ {
+		if ticks > n*20000 {
+			t.Fatalf("stuck in phase %d", m.Phase)
+		}
+		if m.Phase == Idle {
+			for m.Credit < Price {
+				m.Insert(500)
+			}
+			m.Press(Start)
+		}
+		p(m)
+		before := m.Credit + m.Tray
+		due, owed := m.Due, m.OwedDM
+		ev := m.Step()
+		d := m.Credit + m.Tray - before
+		if d != 0 && !(d == m.Due-due || d == owed-m.OwedDM) {
+			t.Fatalf("money moved by %d for no reason: %v", d, ev)
+		}
+		if m.Credit < 0 || m.Games < 0 || m.Games > MaxGames {
+			t.Fatalf("impossible: credit %d, games %d", m.Credit, m.Games)
+		}
+	}
+}
+
+func TestPayback(t *testing.T) {
+	n := 60000
+	if testing.Short() {
+		n = 6000
+	}
+	for name, p := range map[string]player{"nothing": func(*Machine) {}, "taker": taker, "gambler": gambler, "smart": smart} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			m := New(uint64(len(name)))
+			m.Quick = true
+			run(t, m, n, p)
+			back := float64(m.Stats.Won) / float64(m.Stats.Staked)
+			t.Logf("%s: pays back %.1f%%, wins %.1f%% of games, a series every %.0f games, longest %d",
+				name, back*100, 100*float64(m.Stats.Wins)/float64(m.Stats.Games), float64(m.Stats.Games)/float64(max(1, m.Stats.Series)), m.Stats.BestSeries)
+			if n > 10000 && (back < 0.6 || back > 0.99) {
+				t.Errorf("pays back %.1f%%: the law asked for at least 60, and more than 99 is no gamble", back*100)
+			}
+		})
+	}
+}
+
+func TestRiskIsFair(t *testing.T) {
+	m := New(5)
+	m.Quick = true
+	run(t, m, 8000, gambler)
+	p := float64(m.Stats.RiskUp) / float64(m.Stats.RiskN)
+	if m.Stats.RiskN < 1000 || p < 0.47 || p > 0.53 {
+		t.Errorf("won %d of %d gambles", m.Stats.RiskUp, m.Stats.RiskN)
+	}
+}
+
+func TestEarlyStopGivesNoEdge(t *testing.T) {
+	var count [Stops]int
+	m := New(9)
+	for range 6000 {
+		m.Wheels[Right] = Wheel{Turning: true, Pos: 3.3}
+		m.brake(Right)
+		for m.Wheels[Right].Turning {
+			m.turn(Right)
+		}
+		count[m.Wheels[Right].Stop()]++
+	}
+	for i, n := range count {
+		if n < 400 || n > 600 {
+			t.Errorf("stop %d came %d times of 6000", i, n)
+		}
+	}
+}
+
+// until steps until cond holds.
+func until(t *testing.T, m *Machine, cond func() bool) []Event {
+	t.Helper()
+	var all []Event
+	for range 5000 {
+		if cond() {
+			return all
+		}
+		all = append(all, m.Step()...)
+	}
+	t.Fatal("never happened")
+	return nil
+}
+
+func TestTimesOfAGame(t *testing.T) {
+	m := New(1)
+	m.Insert(100)
+	m.Press(Start)
+	if m.Credit != 100 {
+		t.Error("the price goes only while the discs turn")
+	}
+	until(t, m, func() bool { return m.Due == 0 })
+	if m.GameT < 380 || m.GameT > 390 || m.Credit != 70 {
+		t.Errorf("paid at tick %d, credit %d", m.GameT, m.Credit)
+	}
+	until(t, m, func() bool { return m.Phase == Judged })
+	if m.GameT < 380 || m.GameT > 560 {
+		t.Errorf("the last disc stopped at tick %d; the real one takes about 455", m.GameT)
+	}
+	games := m.Stats.Games
+	until(t, m, func() bool { return m.Stats.Games > games })
+}
+
+func TestNoGameWithoutMoney(t *testing.T) {
+	m := New(1)
+	m.Insert(10)
+	m.Insert(10)
+	m.Press(Start)
+	if m.Phase != Idle {
+		t.Error("a game began with 20 pfennigs")
+	}
+	if m.Insert(50) || m.Insert(-10) || m.Insert(0) {
+		t.Error("took a coin that isn't one")
+	}
+	if m.Payout() != 20 || m.TakeTray() != 20 || m.Credit != 0 || m.Tray != 0 {
+		t.Error("the money wasn't given back")
+	}
+}
+
+func at(side Side, level int) *Machine {
+	m := New(3)
+	m.Side, m.Level, m.Phase, m.Shown = side, level, Risk, true
+	m.Result.Kind = Money
+	m.GameT = 500
+	return m
+}
+
+func TestTakingHalf(t *testing.T) {
+	for _, c := range []struct {
+		side               Side
+		level, aside, stay int
+	}{{RightSide, 5, 3, 2}, {LeftSide, 6, 3, 3}, {LeftSide, 7, 6, 6}, {LeftSide, 8, 13, 12}, {LeftSide, 9, 25, 25}, {RightSide, 8, 20, 20}} {
+		m := at(c.side, c.level)
+		m.Press(StopHalf)
+		if m.Banked != c.aside || m.Prize().Games != c.stay {
+			t.Errorf("%+v: put aside %d, at stake %d", c, m.Banked, m.Prize().Games)
+		}
+		m.Press(StopHalf)
+		if m.Banked != c.aside {
+			t.Error("half was taken twice in one game")
+		}
+		m.Climb = false
+		m.enter(Flip)
+		until(t, m, func() bool { return m.Phase == Rest })
+		if m.Games != c.aside {
+			t.Errorf("%+v: after losing the rest there are %d games", c, m.Games)
+		}
+	}
+	m := at(RightSide, 4)
+	if m.CanHalve() {
+		t.Error("2 games can't be halved")
+	}
+	// 40 halved, then climbed to 90, gives 110: the most there is.
+	m = at(RightSide, 8)
+	m.Press(StopHalf)
+	for m.Level < 9 {
+		m.Climb = true
+		m.enter(Flip)
+		until(t, m, func() bool { return m.Phase != Flip })
+	}
+	until(t, m, func() bool { return m.Phase == Rest })
+	if m.Games != 110 {
+		t.Errorf("40 halved and climbed to 90 gives %d", m.Games)
+	}
+}
+
+func TestLastSpecialGameWaitsForAWin(t *testing.T) {
+	m := New(1)
+	m.Games, m.Played = 1, 1
+	m.Wheels[Left].Pos, m.Wheels[Middle].Pos, m.Wheels[Right].Pos = 12-7, 12-7, 12-3 // nothing
+	m.judge()
+	if m.Games != 1 {
+		t.Error("the last special game went without a win")
+	}
+	m.Wheels[Middle].Pos = 0 // striped
+	m.judge()
+	if m.Games != 0 {
+		t.Error("the last special game stayed after a win")
+	}
+}
+
+func TestWinIsTakenByItself(t *testing.T) {
+	m := at(LeftSide, 4)
+	m.T = -PickUp
+	ev := until(t, m, func() bool { return m.Phase == Pay })
+	n := 0
+	for _, e := range ev {
+		if e.Kind == EvOffer {
+			n++
+		}
+	}
+	if n != 12 {
+		t.Errorf("the two notes came %d times, want 12", n)
+	}
+	until(t, m, func() bool { return m.Phase == Rest })
+	if m.Credit != 240 {
+		t.Errorf("credit %d, want 240", m.Credit)
+	}
+}
+
+func TestAutomatics(t *testing.T) {
+	m := New(2)
+	m.Insert(500)
+	m.Press(Start)
+	m.Step()
+	m.Press(Start) // during the spin: switches the Start-Automatik
+	if !m.AutoStart {
+		t.Fatal("Start-Automatik is off")
+	}
+	m.Press(RiskLeft)
+	if !m.AutoRisk[LeftSide] || m.AutoRisk[RightSide] {
+		t.Error("Risiko-Automatik is wrong")
+	}
+	m = at(LeftSide, 1)
+	m.AutoRisk[LeftSide] = true
+	for range 3 {
+		m.rng = New(uint64(m.T + 1)).rng
+	}
+	until(t, m, func() bool { return m.Phase == Pay })
+	if p := m.Prize(); p.Money != 0 || p.Games > 3 {
+		t.Errorf("the Risiko-Automatik stopped at %+v", p)
+	}
+	m = at(LeftSide, 4)
+	m.AutoRisk[LeftSide], m.Played = true, 3
+	until(t, m, func() bool { return m.Phase == Pay })
+	if m.Level != 4 {
+		t.Error("the Risiko-Automatik must rest in special games")
+	}
+}
+
+func TestLampsShowTheDraw(t *testing.T) {
+	for is, ends := range map[int][]int{drawYellow: {1, 2, 3, 4, 5}, drawRed: {5, 6, 7, 8, 9, 10}, drawHoney: {0, 1, 2, 3, 4, 5, 6, 7}} {
+		for _, end := range ends {
+			m := New(1)
+			m.Phase, m.DrawIs, m.DrawEnd, m.Side = Draw, is, end, LeftSide
+			m.T = DrawTicks + 10
+			l := m.Lamps()
+			lit := 0
+			row := l.Ladder[LeftSide][:]
+			if is == drawHoney {
+				row = l.Honey[:]
+			}
+			for _, v := range row {
+				if v > 0 {
+					lit++
+				}
+			}
+			if lit != 1 || row[end] != 1 {
+				t.Errorf("draw %d ends at %d but shows %v", is, end, row)
+			}
+		}
+	}
+}
+
+func TestSavedAndDamaged(t *testing.T) {
+	m := New(4)
+	m.Insert(500)
+	m.Press(Start)
+	for range 700 {
+		raw, err := json.Marshal(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := &Machine{}
+		if err := json.Unmarshal(raw, n); err != nil {
+			t.Fatal(err)
+		}
+		before := n.Phase
+		n.Seed(1)
+		n.Mend()
+		if n.Phase != before {
+			t.Fatalf("a good machine in phase %d was mended away", before)
+		}
+		m.Step()
+	}
+	for _, bad := range []string{`{"Phase":99}`, `{"Level":50,"Phase":8}`, `{"Side":7}`, `{"Phase":7,"DrawEnd":40}`, `{"Credit":-5}`,
+		`{"Phase":4,"Wheels":[{"Turning":true,"Stopping":true,"Target":1e18},{},{}]}`} {
+		n := &Machine{}
+		if err := json.Unmarshal([]byte(bad), n); err != nil {
+			t.Fatal(err)
+		}
+		n.Seed(1)
+		n.Mend()
+		for range 2000 {
+			n.Step()
+			n.Lamps()
+		}
+	}
+}
