@@ -116,54 +116,88 @@ func (p pen) sun(x, y, r float64, face bool, rot float64) {
 	}
 }
 
-// arch is the DISC sign: a piece of a ring with the letters bent into it.
+// bend is a corner of a drawn letter: where it is, and how far it is rounded.
+type bend struct{ x, y, r float64 }
+
+// The DISC sign, traced from a photograph of the machine 1745 units wide.
+var (
+	signD = []bend{{235, 325, 8}, {652, 176, 100}, {828, 710, 10}, {668, 747, 10}}
+	holeD = []bend{{492, 330, 8}, {700, 648, 16}, {742, 626, 24}, {572, 314, 50}} // the other way round
+	signI = []bend{{722, 168, 6}, {898, 155, 6}, {908, 700, 6}, {838, 706, 6}}
+	signS = []bend{{1258, 194, 8}, {1215, 274, 6}, {1050, 268, 55}, {1096, 696, 100}, {926, 701, 6}, {926, 608, 6},
+		{1006, 606, 42}, {908, 318, 60}, {920, 146, 100}}
+	signC = []bend{{1240, 182, 90}, {1658, 325, 55}, {1488, 472, 8}, {1350, 430, 8}, {1418, 340, 26}, {1345, 330, 48},
+		{1186, 630, 20}, {1222, 644, 12}, {1268, 565, 8}, {1362, 598, 10}, {1246, 746, 14}, {1078, 708, 80}}
+	// the ground that shows inside the S
+	gapsS = [][]bend{{{1060, 280, 30}, {1215, 280, 0}, {1100, 600, 0}}, {{920, 340, 0}, {1000, 600, 30}, {920, 604, 0}}}
+)
+
+// arch is the DISC sign, w wide: a piece of a ring full of tall letters.
 func (p pen) arch(x, y, w float64, big bool, rot float64) {
 	s, c := math.Sincos(rot)
-	m := func(u, v float64) pt { // u -1..1 across, v 0 bottom..1 top
-		dx := u * (60 + 47*v) / 214 * w
-		dy := (42 - 83*v + (8+22*v)*u*u) / 214 * w
-		return pt{x + dx*c - dy*s, y + dx*s + dy*c}
+	k := w / 1745
+	m := func(px, py float64) (float32, float32) {
+		dx, dy := (px-948)*k, (py-414)*k
+		return p.at(x+dx*c-dy*s, y+dx*s+dy*c)
 	}
-	strip := func(u0, v0, u1, v1 float64) []pt {
-		var out []pt
-		const n = 14
-		for i := 0; i <= n; i++ {
-			out = append(out, m(u0+(u1-u0)*float64(i)/n, v1))
+	trace := func(path *vector.Path, bs []bend) {
+		for i, b := range bs {
+			from, to := bs[(i+len(bs)-1)%len(bs)], bs[(i+1)%len(bs)]
+			toward := func(q bend) (float32, float32) {
+				d := math.Hypot(q.x-b.x, q.y-b.y)
+				f := min(b.r/d, 0.5)
+				return m(b.x+(q.x-b.x)*f, b.y+(q.y-b.y)*f)
+			}
+			if x, y := toward(from); i == 0 {
+				path.MoveTo(x, y)
+			} else {
+				path.LineTo(x, y)
+			}
+			cx, cy := m(b.x, b.y)
+			ex, ey := toward(to)
+			path.QuadTo(cx, cy, ex, ey)
 		}
-		for i := n; i >= 0; i-- {
-			out = append(out, m(u0+(u1-u0)*float64(i)/n, v0))
-		}
-		return out
+		path.Close()
 	}
-	ground, letter := yellow, orange
+
+	var sign vector.Path
+	sign.MoveTo(m(75, 338))
+	for _, q := range [][4]float64{{948, -182, 1821, 338}, {1473, 505, 1276, 822}, {948, 718, 620, 822}, {423, 505, 75, 338}} {
+		cx, cy := m(q[0], q[1])
+		ex, ey := m(q[2], q[3])
+		sign.QuadTo(cx, cy, ex, ey)
+	}
+	sign.Close()
+
+	var solid, letters vector.Path
+	for _, l := range [][]bend{signD, signI, signS, signC} {
+		trace(&solid, l)
+		trace(&letters, l)
+	}
+	trace(&letters, holeD)
+
 	if !big {
-		ground, letter = hex(0xe08a35), hex(0x7a1d0c)
+		p.fill(&sign, hex(0xe08a35))
+		p.stroke(&sign, w*0.016, hex(0x4a1206))
+		p.fill(&letters, hex(0x7a1d0c))
+		p.stroke(&letters, 14*k, hex(0xe08a35)) // keeps them apart
+		return
 	}
-	outer := p.poly(strip(-1, 0, 1, 1)...)
-	if big {
-		p.stroke(outer, w*0.026, hex(0x5c0a08))
+	line := hex(0x3a0c05)
+	p.stroke(&sign, w*0.026, hex(0x5c0a08))
+	p.fill(&sign, yellow)
+	p.stroke(&sign, w*0.008, hex(0x4a1206))
+	p.stroke(&solid, 84*k, hex(0x8a5a0a))
+	p.stroke(&solid, 68*k, yellow)
+	for _, g := range gapsS {
+		var gap vector.Path
+		trace(&gap, g)
+		p.fill(&gap, yellow)
 	}
-	p.fill(outer, ground)
-	p.stroke(outer, w*0.016, hex(0x4a1206))
-	poly := func(uv ...float64) {
-		var pts []pt
-		for i := 0; i < len(uv); i += 2 {
-			pts = append(pts, m(uv[i], uv[i+1]))
-		}
-		path := p.poly(pts...)
-		p.fill(path, letter)
-		if big {
-			p.stroke(path, w*0.009, hex(0x3a0c05))
-		}
-	}
-	const b, t = 0.12, 0.88
-	// D, I, S, C, cut from the same bent bars.
-	poly(-0.88, b, -0.88, t, -0.60, t, -0.44, 0.72, -0.44, 0.28, -0.60, b)
-	poly(-0.36, b, -0.36, t, -0.14, t, -0.14, b)
-	poly(-0.06, b, -0.06, 0.32, 0.18, 0.32, 0.18, 0.42, -0.06, 0.50, -0.06, t, 0.38, t, 0.38, 0.68, 0.16, 0.68, 0.16, 0.60, 0.38, 0.52, 0.38, b)
-	poly(0.46, b, 0.46, t, 0.90, t, 0.90, 0.66, 0.68, 0.66, 0.68, 0.34, 0.90, 0.34, 0.90, b)
-	pts := []pt{m(-0.68, 0.32), m(-0.68, 0.70), m(-0.62, 0.70), m(-0.58, 0.62), m(-0.58, 0.38), m(-0.62, 0.32)}
-	p.fill(p.poly(pts...), ground)
+	p.stroke(&letters, 56*k, hex(0xffd675))
+	p.stroke(&letters, 28*k, line)
+	p.fill(&letters, orange)
+	p.stroke(&letters, 13*k, line) // where two letters touch
 }
 
 // frameHex draws the raised rim of a field and its ground.
