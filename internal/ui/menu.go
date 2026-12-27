@@ -11,7 +11,7 @@ type page int
 
 const (
 	pageMain page = iota
-	pageHow
+	pageRules
 	pageSettings
 	pageKeys
 )
@@ -34,6 +34,7 @@ type menu struct {
 	rows    []box
 	waiting *slot // a key is asked for
 	msg     string
+	topic   int // the page of the rules that is open
 }
 
 func (a *App) open(p page) {
@@ -60,7 +61,7 @@ func (m *menu) items() []item {
 	case pageMain:
 		return []item{
 			{"Back to the machine", nil, func(a *App, d int) { a.close() }},
-			{"How it works", nil, func(a *App, d int) { a.menu.turn(pageHow, 0) }},
+			{"Rules", nil, func(a *App, d int) { a.menu.turn(pageRules, 0) }},
 			{"Settings", nil, func(a *App, d int) { a.menu.turn(pageSettings, 0) }},
 			{"Quit", nil, func(a *App, d int) { a.quit = true }},
 		}
@@ -96,8 +97,12 @@ func (m *menu) items() []item {
 				}
 			}},
 		}
-	case pageHow:
-		return []item{{"Back", nil, func(a *App, d int) { a.menu.turn(pageMain, 1) }}}
+	case pageRules:
+		var out []item
+		for i := range rulesBook {
+			out = append(out, item{rulesBook[i].name, nil, func(a *App, d int) {}}) // it opens when it is chosen
+		}
+		return append(out, item{"Back", nil, func(a *App, d int) { a.menu.turn(pageMain, 1) }})
 	}
 	return nil
 }
@@ -234,15 +239,6 @@ func (m *menu) updateKeys(a *App, in *input) {
 	}
 }
 
-var how = []struct{ title, text string }{
-	{"What you want", "Three suns. They bring special games, and in those every striped field pays 3 DM."},
-	{"A game", "It costs 0.30 DM. Three discs stop: left, right, middle. An amount counts in the upper or the lower window. Three equal amounts win it. The sun in the middle stands for any amount; alone it counts as 0.30."},
-	{"Your part", "Press Start to begin, and again while it is lit to turn the left disc once more, unless it shows a sun. Stop the other two early if you like: that is luck, never timing."},
-	{"Risk", "A win lights up on a ladder. The next step and 00 light up in turn. Press Risiko while the step is lit to climb; on 00 all is lost. Higher up, the step is lit shorter and 00 longer. The right Stop takes the win. From 5 special games on, the middle Stop keeps about half, once a game."},
-	{"Suns", "The small DISC signs below them choose the draw: none, the right ladder; one, the left ladder; two, the ring in the middle. With 13 or 17 special games left, the sun in the middle alone is enough."},
-	{"The money", "It is play money. If you never risk, the machine gives back about 90 of every 100 DM. Good timing on the ladders beats it. Some of its odds can't be read any more and are guesses."},
-}
-
 func (m *menu) draw(a *App, dst *ebiten.Image) {
 	l, u := a.l, a.l.u
 	p := pen{dst, 0, 0, 1}
@@ -250,8 +246,8 @@ func (m *menu) draw(a *App, dst *ebiten.Image) {
 	w, h := 420.0, 400.0
 	title := "Disc '83"
 	switch m.page {
-	case pageHow:
-		w, h, title = 700, 590, "How it works"
+	case pageRules:
+		w, h, title = rulesW, rulesH, "Rules"
 	case pageSettings:
 		h, title = 460, "Settings"
 	case pageKeys:
@@ -270,22 +266,15 @@ func (m *menu) draw(a *App, dst *ebiten.Image) {
 	drawText(dst, title, x, b.y+58*u, 28*u, fat, left, hex(0xf2c14a))
 	m.rows = m.rows[:0]
 
-	if m.page == pageKeys {
+	switch m.page {
+	case pageKeys:
 		m.drawKeys(a, dst, b, u)
+		return
+	case pageRules:
+		m.drawRules(a, dst, b, u)
 		return
 	}
 	y := b.y + 88*u
-	if m.page == pageHow {
-		for _, s := range how {
-			drawText(dst, s.title, x, y+8*u, 15*u, bold, left, hex(0xffb35c))
-			lines := wrap(s.text, 14.5*u, body, iw-130*u)
-			for i, line := range lines {
-				drawText(dst, line, x+130*u, y+(8+float64(i)*20)*u, 14.5*u, body, left, cream)
-			}
-			y += (float64(len(lines))*20 + 13) * u
-		}
-		y = b.y + b.h - 66*u
-	}
 	for i, it := range m.items() {
 		r := box{x - 10*u, y, iw + 20*u, 42 * u}
 		m.rows = append(m.rows, r)

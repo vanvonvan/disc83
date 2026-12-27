@@ -10,7 +10,7 @@ import (
 )
 
 // Stages are the screens the picture tool can show.
-var Stages = []string{"first", "spin", "again", "risk", "half", "suns", "honey", "series", "lost", "broke", "full", "menu", "how", "settings", "keys"}
+var Stages = []string{"first", "spin", "again", "risk", "half", "suns", "honey", "series", "lost", "broke", "full", "menu", "rules", "rules-ladder", "rules-german", "settings", "keys"}
 
 func stand(m *machine.Machine, l, mid, r int) {
 	for d, s := range []int{l, mid, r} {
@@ -83,8 +83,14 @@ func stage(name string) (*App, error) {
 		a.say("The machine is full: it holds 100 DM.", 150)
 	case "menu":
 		a.open(pageMain)
-	case "how":
-		a.open(pageHow)
+	case "rules":
+		a.open(pageRules)
+	case "rules-ladder":
+		a.open(pageRules)
+		a.menu.at = 3
+	case "rules-german":
+		a.open(pageRules)
+		a.menu.at = len(rulesBook) - 1
 	case "settings":
 		a.open(pageSettings)
 	case "keys":

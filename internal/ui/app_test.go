@@ -1,7 +1,9 @@
 package ui
 
 import (
+	"fmt"
 	"math/rand/v2"
+	"strings"
 	"testing"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -253,5 +255,51 @@ func TestNamesAreKeys(t *testing.T) {
 				t.Errorf("%s: no key %q", actionLabels[i], n)
 			}
 		}
+	}
+}
+
+// Every page of the rules fits its card, names real keys, and says what the
+// machine does.
+func TestRules(t *testing.T) {
+	b := defaultBinds()
+	all := ""
+	for _, tp := range rulesBook {
+		lines, h := setRules(tp, &b)
+		if rulesTop+h > rulesH-24 {
+			t.Errorf("%s is too long: %.0f", tp.name, rulesTop+h)
+		}
+		for _, l := range lines {
+			w := textWidth(l.s, rulesSize*4, l.f) / 4
+			room := rulesW - rulesList - 68 - l.x
+			if l.x == 0 { // a title has only its own column
+				room = 118
+				if tp.name == "German words" {
+					room = 204
+				}
+			}
+			if w > room {
+				t.Errorf("%s: %q is %.0f wide, there is room for %.0f", tp.name, l.s, w, room)
+			}
+			if strings.ContainsAny(l.s, "{}") {
+				t.Errorf("%s: no such key in %q", tp.name, l.s)
+			}
+			all += l.s + " "
+		}
+	}
+	for s, l := range machine.Ladders {
+		for _, p := range l[1:] {
+			if n := fmt.Sprint(p.Games); p.Games > 0 && !strings.Contains(all, n) {
+				t.Errorf("ladder %d: %s special games aren't in the rules", s, n)
+			}
+		}
+	}
+	a := table()
+	a.open(pageRules)
+	for range len(rulesBook) {
+		a.step(&input{focused: true, down: true})
+	}
+	a.step(&input{focused: true, confirm: true}) // Back
+	if a.menu.page != pageMain {
+		t.Error("the rules can't be left")
 	}
 }

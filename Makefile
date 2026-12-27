@@ -9,7 +9,7 @@
 # VERSION: shown in Finder and by `disc83 --version`.
 APPDIR  ?= /Applications
 TRASH   ?= $(HOME)/.Trash
-VERSION ?= 1.0.5
+VERSION ?= 1.0.6
 
 GOFILES = $(shell find . -name '*.go' -not -path './.*') go.mod go.sum $(wildcard internal/ui/*.kage)
 
@@ -74,7 +74,7 @@ check:
 # Run the real app without a window and save the README's pictures. The
 # display must be awake.
 screenshot:
-	go run ./tools/shot -w 1600 -h 1100 -out assets risk suns series honey how first
+	go run ./tools/shot -w 1600 -h 1100 -out assets risk suns series honey rules-ladder first
 
 # Paint the icon, the banner and the social preview.
 art:

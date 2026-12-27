@@ -28,7 +28,7 @@
   <img src="assets/suns.png" alt="Three suns: the lights climb the left ladder to draw the special games" width="49%">
   <img src="assets/honey.png" alt="Three suns with two DISC signs: a light runs round the ring in the middle" width="49%">
   <img src="assets/series.png" alt="In a series of 13 special games, the middle disc still turns" width="49%">
-  <img src="assets/how.png" alt="How it works: the whole game on one page" width="49%">
+  <img src="assets/rules-ladder.png" alt="The rules in the menu, open at: When a ladder lights up" width="49%">
 </p>
 
 <p align="center">
@@ -44,6 +44,7 @@
 - ⏱️ **Its pace.** A game takes 15 seconds, as the law then asked. **Quick** in the settings shortens the wait.
 - 💡 **Lamps, drums and coins.** Lamps warm up and fade, the counter of special games rolls, the credit clunks
   up ten pfennigs at a time.
+- 📖 **All the rules in English** in the menu, with the German words of the front translated. The front stays as it was.
 - 👋 **Playable without reading.** A card says what is happening, what you can do now, and with which key.
 - 🪙 **Play money only.** You come in with 20 DM. When it is gone, you fetch more. The purse shows honestly how
   far down you are.
