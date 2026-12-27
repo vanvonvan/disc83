@@ -59,60 +59,70 @@ func amount(pf int) (big, small string) {
 	return fmt.Sprintf("%d.", pf/100), fmt.Sprintf("%02d", pf%100)
 }
 
+// sunRays are the points of the Merkur sun, out and in by turns, traced from a
+// photograph of the machine. Its middle is at (715, 710), its rays reach 665.
+var sunRays = []pt{{568, 75}, {703, 335}, {888, 52}, {875, 345}, {1068, 190}, {968, 458}, {1288, 348}, {1068, 588},
+	{1378, 636}, {1082, 795}, {1318, 932}, {1052, 905}, {1135, 1222}, {893, 1015}, {890, 1365}, {725, 1105},
+	{635, 1348}, {587, 1100}, {385, 1300}, {468, 985}, {165, 1092}, {372, 868}, {70, 878}, {305, 752},
+	{50, 632}, {362, 600}, {170, 365}, {405, 450}, {322, 152}, {562, 385}}
+
+// sun draws the Merkur sun, whose rays reach r.
 func (p pen) sun(x, y, r float64, face bool, rot float64) {
-	turn := func(dx, dy float64) pt {
-		s, c := math.Sincos(rot)
+	s, c := math.Sincos(rot)
+	k := r / 665
+	m := func(q pt) pt {
+		dx, dy := (q.x-715)*k, (q.y-710)*k
 		return pt{x + dx*c - dy*s, y + dx*s + dy*c}
 	}
-	const n = 16
 	var ray []pt
-	for i := range 2 * n {
-		a := float64(i) * math.Pi / n
-		q := r
-		if i%2 == 1 {
-			q = r * 0.56
-		} else if i%4 == 2 {
-			q = r * 0.88
-		}
-		s, c := math.Sincos(a - math.Pi/2)
-		ray = append(ray, turn(c*q, s*q))
+	for _, q := range sunRays {
+		ray = append(ray, m(q))
 	}
 	path := p.poly(ray...)
 	p.fill(path, hex(0xf4b412))
-	p.stroke(path, r*0.022, hex(0xb5700c))
-	f := r * 0.50
-	p.fill(p.circle(x, y, f*1.06), hex(0x3a2a18))
-	p.fill(p.circle(x, y, f), hex(0xf4f3ee))
+	p.stroke(path, r*0.016, hex(0xb5700c))
+	p.fill(p.circle(x, y, 348*k), hex(0xa8700f))
+	p.fill(p.circle(x, y, 338*k), hex(0xf4f3ee))
 	if !face {
 		return
 	}
-	curve := func(w float64, a, b, c, d pt) {
-		var path vector.Path
-		m := func(q pt) (float32, float32) { t := turn(q.x*f, q.y*f); return p.at(t.x, t.y) }
-		x0, y0 := m(a)
-		path.MoveTo(x0, y0)
-		x1, y1 := m(b)
-		x2, y2 := m(c)
-		x3, y3 := m(d)
+	at := func(q pt) (float32, float32) { t := m(q); return p.at(t.x, t.y) }
+	cubic := func(path *vector.Path, b, c, d pt) {
+		x1, y1 := at(b)
+		x2, y2 := at(c)
+		x3, y3 := at(d)
 		path.CubicTo(x1, y1, x2, y2, x3, y3)
-		p.stroke(&path, w*f, ink)
 	}
-	curve(0.05, pt{-0.62, 0.18}, pt{-0.35, 0.80}, pt{0.35, 0.80}, pt{0.62, 0.18})
-	curve(0.04, pt{-0.70, 0.13}, pt{-0.64, 0.10}, pt{-0.60, 0.14}, pt{-0.55, 0.20})
-	curve(0.04, pt{0.70, 0.13}, pt{0.64, 0.10}, pt{0.60, 0.14}, pt{0.55, 0.20})
-	curve(0.045, pt{0.05, -0.36}, pt{-0.20, -0.30}, pt{-0.16, 0.06}, pt{0.06, 0.02})
-	curve(0.04, pt{-0.55, -0.42}, pt{-0.46, -0.60}, pt{-0.30, -0.58}, pt{-0.24, -0.44})
-	curve(0.04, pt{0.24, -0.44}, pt{0.30, -0.58}, pt{0.46, -0.60}, pt{0.55, -0.42})
-	for _, s := range []float64{-1, 1} {
-		var eye []pt
-		for i := range 16 {
-			es, ec := math.Sincos(float64(i) * math.Pi / 8)
-			eye = append(eye, turn(s*0.38*f+es*0.15*f, -0.20*f+ec*0.22*f))
+	curve := func(w float64, a pt, rest ...pt) {
+		var path vector.Path
+		path.MoveTo(at(a))
+		for i := 0; i+2 < len(rest); i += 3 {
+			cubic(&path, rest[i], rest[i+1], rest[i+2])
 		}
-		p.fill(p.poly(eye...), hex(0xffffff))
-		p.stroke(p.poly(eye...), f*0.04, ink)
-		e := turn(s*0.38*f-0.02*f, -0.15*f)
-		p.fill(p.circle(e.x, e.y, f*0.10), ink)
+		p.stroke(&path, w*k, ink)
+	}
+	// the open mouth, with a little fold at each end
+	var mouth vector.Path
+	mouth.MoveTo(at(pt{485, 782}))
+	cubic(&mouth, pt{560, 1005}, pt{850, 1005}, pt{920, 812})
+	cubic(&mouth, pt{780, 830}, pt{620, 818}, pt{485, 782})
+	p.fill(&mouth, hex(0xfffdf4))
+	curve(14, pt{485, 782}, pt{560, 1005}, pt{850, 1005}, pt{920, 812})
+	curve(14, pt{448, 768}, pt{600, 815}, pt{780, 832}, pt{938, 808})
+	curve(12, pt{440, 786}, pt{456, 780}, pt{470, 766}, pt{480, 748})
+	curve(12, pt{922, 778}, pt{926, 795}, pt{934, 812}, pt{946, 826})
+	// the nose
+	curve(16, pt{712, 545}, pt{570, 590}, pt{575, 712}, pt{672, 694}, pt{698, 692}, pt{712, 704}, pt{712, 725})
+	// the eyes
+	curve(16, pt{440, 582}, pt{462, 492}, pt{574, 488}, pt{566, 636})
+	curve(16, pt{828, 635}, pt{850, 538}, pt{970, 530}, pt{956, 695})
+	for _, e := range []pt{{488, 632}, {878, 678}} {
+		var eye []pt
+		for i := range 20 {
+			es, ec := math.Sincos(float64(i) * math.Pi / 10)
+			eye = append(eye, m(pt{e.x + 27*ec - 9*es, e.y + 53*es}))
+		}
+		p.fill(p.poly(eye...), ink)
 	}
 }
 
@@ -384,7 +394,7 @@ func paintOver(img *ebiten.Image, k float64) {
 		p.soft(8, 0.5, func(q pen) { q.stroke(q.circle(discAt[d].x+2, discAt[d].y+4, discR-3), 6, ink) })
 	}
 	p.arch(744, 400, 216, true, 0)
-	p.sun(738, 268, 64, true, 0)
+	p.sun(737, 271, 66, true, 0)
 	p.words("MERKUR", 746, 345, 21, fat, cream, 0, 1.0)
 
 	// Hexagonal windows: only their rims; the ground stays open.
