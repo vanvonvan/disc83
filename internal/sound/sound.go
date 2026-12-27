@@ -128,9 +128,10 @@ type Engine struct {
 	gain   float64
 	paused bool
 
-	motor, motorNow float64
-	hum, humLP      float64
-	noise           float64
+	turning  int
+	discs    [3]motor
+	sway     float64
+	rub, low [3]float64 // the rumble, filtered three times; and what is too deep of it
 	// the small speaker and the room
 	hp1, hp2, hpx1, hpx2 float64
 	lp                   float64
@@ -154,7 +155,7 @@ func (e *Engine) SetMaster(v float64) { e.mu.Lock(); e.master = v; e.mu.Unlock()
 // SetScene says how many discs turn and whether everything is paused.
 func (e *Engine) SetScene(turning int, paused bool) {
 	e.mu.Lock()
-	e.motor = []float64{0, 0.45, 0.7, 1}[min(max(turning, 0), 3)]
+	e.turning = turning
 	e.paused = paused
 	e.mu.Unlock()
 }
@@ -302,6 +303,51 @@ func blep(t, dt float64) float64 {
 	return 0
 }
 
+// motor is what one turning disc sounds like: a soft hum.
+type motor struct{ level, phase float64 }
+
+// The hum of each disc in Hz and its loudness, the one that stops last first.
+// Measured: 163 to 167 Hz with a weaker octave, a rumble below 400 Hz, and
+// next to nothing above. Any hiss up there sounds like a bad microphone.
+var hums = [3]struct{ freq, gain float64 }{{167, 0.0022}, {163, 0.0050}, {165, 0.0026}}
+
+func (e *Engine) motors() float64 {
+	var hum, loud float64
+	e.sway += 2 * math.Pi * 3.4 / Rate
+	if e.sway > 200*math.Pi {
+		e.sway -= 200 * math.Pi
+	}
+	for i := range e.discs {
+		d, target := &e.discs[i], 0.0
+		if i < e.turning && !e.paused {
+			target = 1
+		}
+		d.level += (target - d.level) * 0.00016
+		if d.level < 0.001 {
+			continue
+		}
+		// It runs up to its pitch and sags when it stops.
+		d.phase += hums[i].freq * (0.8 + 0.2*d.level) / Rate
+		if d.phase >= 1 {
+			d.phase--
+		}
+		a := 2 * math.Pi * d.phase
+		hum += (math.Sin(a) + 0.38*math.Sin(2*a+1) + 0.12*math.Sin(3*a+2)) * hums[i].gain * d.level
+		loud += d.level / 3
+	}
+	if loud == 0 {
+		return 0
+	}
+	x := e.rng.Float64()*2 - 1
+	for i := range e.rub {
+		e.rub[i] += 0.027 * (x - e.rub[i])
+		x = e.rub[i]
+		e.low[i] += 0.008 * (x - e.low[i])
+		x -= e.low[i]
+	}
+	return (hum + x*0.19*(0.3+0.7*loud)*min(1, 3*loud)) * (1 + 0.12*math.Sin(e.sway))
+}
+
 func (e *Engine) frame() (l, r float64) {
 	var tone, left, right float64
 	keep := e.voices[:0]
@@ -360,23 +406,9 @@ func (e *Engine) frame() (l, r float64) {
 	e.lp += 0.5 * (mix - e.lp)
 	tone = e.lp
 
-	// The motor of the discs: soft noise with a hum.
-	target := e.motor
-	if e.paused {
-		target = 0
-	}
-	e.motorNow += (target - e.motorNow) * 0.00012
-	if e.motorNow > 0.001 {
-		e.noise += 0.06 * (e.rng.Float64()*2 - 1 - e.noise)
-		e.hum += 2 * math.Pi * 50 / Rate
-		if e.hum > 200*math.Pi {
-			e.hum -= 200 * math.Pi
-		}
-		h := math.Sin(2*e.hum)*0.004 + math.Sin(3.25*e.hum)*0.006 + math.Sin(6.5*e.hum)*0.002
-		m := (e.noise*0.09 + h) * e.motorNow
-		left += m
-		right += m
-	}
+	m := e.motors()
+	left += m
+	right += m
 	left += tone
 	right += tone
 

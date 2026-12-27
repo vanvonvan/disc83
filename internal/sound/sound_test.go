@@ -207,3 +207,33 @@ func TestWholeGamesDontClipOrPileUp(t *testing.T) {
 		}
 	}
 }
+
+// The discs hum and rumble; they don't hiss. In the recording, what is above
+// 1500 Hz has a thirtieth of the strength of the hum.
+func TestDiscsDontHiss(t *testing.T) {
+	t.Parallel()
+	for turning := 1; turning <= 3; turning++ {
+		e := New(3)
+		e.SetScene(turning, false)
+		play(e, 1)
+		x := play(e, 2)
+		all := rms(x)
+		// Two gentle filters in a row leave what is above 1500 Hz.
+		k := math.Exp(-2 * math.Pi * 1500 / Rate)
+		var y1, y2, x1, x2 float64
+		for i, v := range x {
+			y := k * (y1 + v - x1)
+			z := k * (y2 + y - x2)
+			x1, y1, x2, y2 = v, y, y, z
+			x[i] = z
+		}
+		if hiss := rms(x[Rate/10:]); all < 0.001 || hiss > all/12 {
+			t.Errorf("%d discs: loudness %.5f, of it hiss %.5f", turning, all, hiss)
+		}
+		e.SetScene(0, false)
+		play(e, 1.5)
+		if l := rms(play(e, 0.2)); l > 0.0001 {
+			t.Errorf("standing discs still sound: %.5f", l)
+		}
+	}
+}
