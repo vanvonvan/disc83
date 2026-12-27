@@ -38,7 +38,7 @@
 ## Features
 
 - 🎰 **The rules of the original.** The three discs carry its symbols in its order. The left disc turns once more if you
-  like, wins climb a ladder at even odds, and half of a big win can be put aside.
+  like, wins climb a ladder if you press while the light is right, and half of a big win can be put aside.
 - 🎵 **Its notes.** Every step of the ladder has its own pair of tones, and they rise with the money. They were
   measured on a recording of a real machine, as were the tunes for a draw, a win taken and a win lost.
 - ⏱️ **Its pace.** A game takes 15 seconds, as the law then asked. **Quick** in the settings shortens the wait.
@@ -96,7 +96,7 @@ make install    # on a Mac: put it in Applications
 |---|---|---|
 | `1` `2` `3` `4` | a coin | insert 10 Pf, 1 DM, 2 DM or 5 DM |
 | `Space` or `S` | Start | start; turn the left disc again |
-| `A` / `G` | Risiko | climb the left / right ladder, or lose the win |
+| `A` / `G` | Risiko | while the next step is lit: climb the left / right ladder; while 00 is lit: lose the win |
 | `F` | right Stop | take the win; stop the right disc |
 | `D` | middle Stop | put half of 5 or more special games aside; stop the middle disc |
 | `P` | Pay out | get the credit back |
@@ -104,6 +104,9 @@ make install    # on a Mac: put it in Applications
 
 - **Three equal amounts** win that amount, in the upper or lower windows. The sun in the middle stands for any amount.
 - **0.30 and 0.40 DM** start a draw on the yellow part of a ladder.
+- **Risk:** the next step and 00 light up in turn. Your press takes the one that is lit, and the card on the left says
+  how many seconds early or late it was. The higher you are, the shorter the step is lit: 0.33 s at first, 0.20 s at
+  the top.
 - **Three suns** draw special games: on the right ladder, on the left with one DISC sign below, in the ring with two.
 - **Each disc has its own Stop**, and it stands half a second after you press. Press early and it is remembered.
 - **In a special game** a striped field in the middle pays 3 DM.
@@ -118,8 +121,12 @@ Three things could not be read or heard there, and are guesses:
 - the notes of the steps from the sixth upwards, which go on in the same way,
 - the exact chance of each stop of a disc: here every stop is equally likely.
 
-With these, the machine gives back between 75 and 93 of every 100 DM, depending on how you play. `make payback`
-plays 60,000 games in each of four ways to work it out. Where a disc stops is luck, never timing.
+One thing is different on purpose: here the light that is lit when you press Risiko decides. In the recording it
+doesn't seem to, as presses on the same note won and lost. The Risiko-Automatik still has an even chance.
+
+If you never risk, or leave it to the automatic, the machine gives back about 88 to 93 of every 100 DM. If you always
+risk without looking, you get back very little; if you hit the light every time, over 400. `make payback` plays 60,000
+games in each of six ways to work it out. Where a disc stops is luck, never timing.
 
 ## How it works
 

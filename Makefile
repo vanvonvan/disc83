@@ -9,7 +9,7 @@
 # VERSION: shown in Finder and by `disc83 --version`.
 APPDIR  ?= /Applications
 TRASH   ?= $(HOME)/.Trash
-VERSION ?= 1.0.3
+VERSION ?= 1.0.4
 
 GOFILES = $(shell find . -name '*.go' -not -path './.*') go.mod go.sum $(wildcard internal/ui/*.kage)
 
@@ -80,7 +80,7 @@ screenshot:
 art:
 	go run ./tools/shot -out assets art:icon art:banner art:social-preview
 
-# Play 60,000 games in each of four ways and print what the machine gives back.
+# Play 60,000 games in each of six ways and print what the machine gives back.
 payback:
 	go test ./internal/machine -run Payback -count=1 -v
 

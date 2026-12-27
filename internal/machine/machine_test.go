@@ -2,6 +2,7 @@ package machine
 
 import (
 	"encoding/json"
+	"math/rand/v2"
 	"testing"
 )
 
@@ -113,8 +114,24 @@ func taker(m *Machine) {
 	}
 }
 
+// blind presses at any moment, without looking at the lights.
+func blind(m *Machine) bool {
+	// A moment that is different for every risk, and as good as random.
+	return m.Phase == Risk && m.T == rand.New(rand.NewPCG(uint64(m.Stats.RiskN), 11)).IntN(12*BlinkTicks)
+}
+
+// sharp always presses while the higher step is lit.
+func sharp(m *Machine) {
+	if m.PrizeLit() {
+		m.Press(RiskLeft + Button(m.Side)*4)
+	}
+}
+
+// automatic leaves the risk to the machine.
+func automatic(m *Machine) { m.AutoRisk = [2]bool{true, true} }
+
 func gambler(m *Machine) {
-	if m.Phase == Risk && m.T > 0 {
+	if blind(m) {
 		m.Press(RiskLeft + Button(m.Side)*4)
 	}
 }
@@ -122,10 +139,10 @@ func gambler(m *Machine) {
 // smart starts the left disc again unless it shows a sun, takes special games.
 func smart(m *Machine) {
 	m.AutoStart = true
-	if m.Phase == Risk && m.T > 0 {
+	if m.Phase == Risk && m.T >= 0 {
 		if m.Prize().Games > 0 {
 			m.Press(StopAll)
-		} else {
+		} else if blind(m) {
 			m.Press(RiskLeft + Button(m.Side)*4)
 		}
 	}
@@ -162,7 +179,7 @@ func TestPayback(t *testing.T) {
 	if testing.Short() {
 		n = 6000
 	}
-	for name, p := range map[string]player{"nothing": func(*Machine) {}, "taker": taker, "gambler": gambler, "smart": smart} {
+	for name, p := range map[string]player{"nothing": func(*Machine) {}, "taker": taker, "gambler": gambler, "smart": smart, "sharp": sharp, "automatic": automatic} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			m := New(uint64(len(name)))
@@ -171,20 +188,30 @@ func TestPayback(t *testing.T) {
 			back := float64(m.Stats.Won) / float64(m.Stats.Staked)
 			t.Logf("%s: pays back %.1f%%, wins %.1f%% of games, a series every %.0f games, longest %d",
 				name, back*100, 100*float64(m.Stats.Wins)/float64(m.Stats.Games), float64(m.Stats.Games)/float64(max(1, m.Stats.Series)), m.Stats.BestSeries)
-			if n > 10000 && (back < 0.6 || back > 0.99) {
+			if (name == "taker" || name == "nothing" || name == "automatic") && n > 10000 && (back < 0.6 || back > 0.99) {
 				t.Errorf("pays back %.1f%%: the law asked for at least 60, and more than 99 is no gamble", back*100)
 			}
 		})
 	}
 }
 
-func TestRiskIsFair(t *testing.T) {
-	m := New(5)
-	m.Quick = true
-	run(t, m, 8000, gambler)
-	p := float64(m.Stats.RiskUp) / float64(m.Stats.RiskN)
-	if m.Stats.RiskN < 1000 || p < 0.47 || p > 0.53 {
-		t.Errorf("won %d of %d gambles", m.Stats.RiskUp, m.Stats.RiskN)
+func TestChancesOfRisk(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		p      player
+		lo, hi float64
+	}{
+		{"the automatic is fair", automatic, 0.47, 0.53},
+		{"not looking is a little worse", gambler, 0.42, 0.49},
+		{"looking wins", sharp, 1, 1},
+	} {
+		m := New(5)
+		m.Quick = true
+		run(t, m, 8000, c.p)
+		p := float64(m.Stats.RiskUp) / float64(m.Stats.RiskN)
+		if m.Stats.RiskN < 1000 || p < c.lo || p > c.hi {
+			t.Errorf("%s: won %d of %d", c.name, m.Stats.RiskUp, m.Stats.RiskN)
+		}
 	}
 }
 
@@ -492,7 +519,9 @@ func TestOnePressTooManyOnTheLadder(t *testing.T) {
 					b = RiskRight
 				}
 				for m.Phase == Risk || m.Phase == Flip {
-					m.Press(b)
+					if seed%2 == 0 || m.PrizeLit() { // some lose at once, some climb to the top
+						m.Press(b)
+					}
 					for _, e := range m.Step() {
 						if e.Kind == EvLost || e.Kind == EvTaken {
 							ends[e.Kind == EvLost]++
@@ -515,5 +544,53 @@ func TestOnePressTooManyOnTheLadder(t *testing.T) {
 	}
 	if len(ends) < 2 {
 		t.Errorf("only one kind of end was seen: %v", ends)
+	}
+}
+
+// Risiko takes what is lit, and says how far off the press was.
+func TestTheLightDecides(t *testing.T) {
+	before := BlinkTicks + 1
+	for level := 1; level < len(Ladders[LeftSide])-1; level++ {
+		on := 0
+		for tick := range 12 * BlinkTicks {
+			m := at(LeftSide, level)
+			m.T = tick
+			l := m.Lamps()
+			lit := l.Ladder[LeftSide][level+1] == 1
+			if lit == (l.Ladder[LeftSide][0] == 1) {
+				t.Fatalf("step %d, tick %d: exactly one of the two must be lit", level, tick)
+			}
+			m.Press(RiskLeft)
+			if m.Climb != lit || lit != (m.Off == 0) {
+				t.Fatalf("step %d, tick %d: lit %v, climbs %v, off %d", level, tick, lit, m.Climb, m.Off)
+			}
+			if lit {
+				on++
+				continue
+			}
+			// Pressed that much later or earlier, it would have been in time,
+			// and a tick less would not have done.
+			n := at(LeftSide, level)
+			n.T = tick - m.Off
+			if !n.PrizeLit() {
+				t.Fatalf("step %d, tick %d: %d ticks off is wrong", level, tick, m.Off)
+			}
+			n.T += max(-1, min(1, m.Off))
+			if n.PrizeLit() {
+				t.Fatalf("step %d, tick %d: less than %d ticks off", level, tick, m.Off)
+			}
+		}
+		on /= 6 // turns
+		if on >= before || on < 12 {
+			t.Errorf("step %d is lit for %d ticks, the one below for %d", level, on, before)
+		}
+		before = on
+	}
+	// Before the lights run, a press does nothing.
+	m := at(LeftSide, 2)
+	m.T = -5
+	m.Press(RiskLeft)
+	if m.Phase != Risk {
+		t.Error("a press before the lights counted")
 	}
 }

@@ -158,18 +158,23 @@ func (h *host) play() error {
 		return fmt.Errorf("the machine should be seen; brightness %.3f", lit)
 	}
 	if h.rung > 0 {
-		// The saved machine offers this step. Listen for the third harmonics,
-		// as the little speaker swallows the notes themselves.
-		var third []float64
+		// The saved machine offers this step. Listen for the third and fifth
+		// harmonics, as the little speaker swallows the notes themselves. Only
+		// a note that sounds has both; one alone may belong to a neighbour.
+		var harmonics []float64
 		for _, f := range rungs {
-			third = append(third, 3*f[0], 3*f[1])
+			harmonics = append(harmonics, 3*f[0], 5*f[0], 3*f[1], 5*f[1])
 		}
-		got := h.tone(120, third)
+		all := h.tone(120, harmonics)
+		var got []float64
+		for i := 0; i < len(all); i += 2 {
+			got = append(got, min(all[i], all[i+1]))
+		}
 		weaker := min(got[h.rung*2-2], got[h.rung*2-1])
 		for i, l := range got {
 			mine := i/2 == h.rung-1
-			if mine && l < 0.001 || !mine && l > weaker/2 {
-				return fmt.Errorf("step %d of the ladder: %.0f Hz at %.4f; all: %.4f", h.rung, third[i]/3, l, got)
+			if mine && l < 0.0005 || !mine && l > weaker/2 {
+				return fmt.Errorf("step %d of the ladder: %.0f Hz at %.4f; all: %.4f", h.rung, harmonics[2*i]/3, l, got)
 			}
 		}
 		h.key(ebiten.KeyF) // take it

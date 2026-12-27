@@ -238,9 +238,9 @@ var how = []struct{ title, text string }{
 	{"What you want", "Three suns. They bring special games, and in those every striped field pays 3 DM."},
 	{"A game", "It costs 0.30 DM. Three discs stop: left, right, middle. An amount counts in the upper or the lower window. Three equal amounts win it. The sun in the middle stands for any amount; alone it counts as 0.30."},
 	{"Your part", "Turn the left disc again if it shows no sun. Stop the other two early if you like: that is luck, never timing."},
-	{"Risk", "A win lights up on a ladder. Press Risiko to climb a step or lose it all; the chance is always even. The right Stop takes the win. From 5 special games on, the middle Stop keeps about half, once a game."},
+	{"Risk", "A win lights up on a ladder. The next step and 00 light up in turn. Press Risiko while the step is lit to climb; on 00 all is lost. Higher up, the step is lit a little shorter. The right Stop takes the win. From 5 special games on, the middle Stop keeps about half, once a game."},
 	{"Suns", "The small DISC signs below them choose the draw: none, the right ladder; one, the left ladder; two, the ring in the middle. With 13 or 17 special games left, the sun in the middle alone is enough."},
-	{"The money", "It is play money, and the machine wins in the long run: it gives back about 75 to 93 of every 100 DM. Some of its odds can't be read any more and are guesses."},
+	{"The money", "It is play money. If you never risk, the machine gives back about 90 of every 100 DM. Good timing on the ladders beats it. Some of its odds can't be read any more and are guesses."},
 }
 
 func (m *menu) draw(a *App, dst *ebiten.Image) {

@@ -86,6 +86,7 @@ type App struct {
 	note  string // a message, for a while
 	noteT int
 	last  string // what the last game gave
+	aim   string // how well Risiko was pressed
 	full  bool
 	quit  bool
 	hover string
@@ -440,7 +441,7 @@ func (a *App) tell(e machine.Event) {
 	r := a.m.Result
 	switch e.Kind {
 	case machine.EvStart:
-		a.last = ""
+		a.last, a.aim = "", ""
 		a.save()
 	case machine.EvNoWin:
 		a.last = "Nothing this time."
@@ -456,6 +457,15 @@ func (a *App) tell(e machine.Event) {
 			a.last = "SUNS WITH TWO DISCS! At least 10 special games."
 		case machine.Three:
 			a.last = "3 DM in a special game."
+		}
+	case machine.EvAimed:
+		switch {
+		case e.N < 0:
+			a.aim = fmt.Sprintf("%.2f seconds too early.", float64(-e.N)/60)
+		case e.N > 0:
+			a.aim = fmt.Sprintf("%.2f seconds too late.", float64(e.N)/60)
+		default:
+			a.aim = fmt.Sprintf("In time: %.2f s after the light.", float64(a.m.Held)/60)
 		}
 	case machine.EvLost:
 		a.last = "Lost it."

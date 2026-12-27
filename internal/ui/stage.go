@@ -50,6 +50,7 @@ func stage(name string) (*App, error) {
 		a.last = "A win of 0.40 DM: the lights draw for more."
 	case "half":
 		stand(m, 3, 4, 9)
+		a.aim = "In time: 0.12 s after the light."
 		m.Side, m.Level, m.Shown = machine.LeftSide, 8, true
 		on(machine.Risk, 30)
 		a.last = "SUNS! The lights draw your special games."
@@ -73,7 +74,7 @@ func stage(name string) (*App, error) {
 		stand(m, 0, 0, 0)
 		m.Side, m.Shown = machine.RightSide, true
 		on(machine.Pay, 5)
-		a.last = "Lost it."
+		a.last, a.aim = "Lost it.", "0.12 seconds too late."
 	case "broke":
 		st.Purse, m.Credit = 10, 10
 	case "full":

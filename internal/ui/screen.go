@@ -32,7 +32,7 @@ func (l *layout) unit(x, y float64) (float64, float64) {
 
 func plan(w, h float64) layout {
 	l := layout{w: w, h: h}
-	const cardH = 410.0
+	const cardH = 440.0
 	l.k = h * 0.965 / mh
 	side := (w - mw*l.k) / 2
 	wide := side >= h*0.235
@@ -44,7 +44,7 @@ func plan(w, h float64) layout {
 		l.purse = box{w - side + (side-cw)/2, h*0.5 - cardH/2*l.u, cw, cardH * l.u}
 	} else {
 		// A narrow window: the cards stand below each other at the right.
-		l.u = h / 900
+		l.u = h / 960
 		cw := 290 * l.u
 		if room := w - cw - 36*l.u; mw*l.k > room {
 			if room < w*0.55 {
@@ -123,7 +123,7 @@ func (a *App) Draw(dst *ebiten.Image) {
 	for i, v := range a.v.lamps.Button {
 		lit[i] = v > 0.5
 	}
-	a.keep(dst, a.sheet, "now", a.l.now, fmt.Sprint(h, a.last, lit, a.m.AutoStart, a.m.AutoRisk, a.binds, a.m.Phase == machine.Risk), func(img *ebiten.Image) { a.drawNow(img, h) })
+	a.keep(dst, a.sheet, "now", a.l.now, fmt.Sprint(h, a.last, a.aim, lit, a.m.AutoStart, a.m.AutoRisk, a.binds, a.m.Phase == machine.Risk), func(img *ebiten.Image) { a.drawNow(img, h) })
 	if a.m.Phase == machine.Risk {
 		p := pen{dst, 0, 0, 1}
 		b := a.bar
@@ -246,7 +246,7 @@ func (a *App) hint() hint {
 		if m.Side == machine.RightSide {
 			act = actRiskRight
 		}
-		h = hint{"Take it or risk it?", "You have " + prize(m.Prize()) + ". Risk it for " + prize(m.Next()) + ", or nothing. The chance is even.",
+		h = hint{"Take it or risk it?", "You have " + prize(m.Prize()) + ". Press while " + prize(m.Next()) + " is lit, and you get it. Press while 00 is lit, and all is lost.",
 			[]keyHint{{act, "risk it"}, {actStop, "take it"}}}
 		if m.CanHalve() {
 			aside, stay := m.Halves()
@@ -315,8 +315,14 @@ func (a *App) drawNow(dst *ebiten.Image, h hint) {
 
 	// What the last game gave, and the buttons with their keys.
 	by := l.now.y + l.now.h - 118*u
-	if a.last != "" {
-		lines := wrap(a.last, 14.5*u, bold, w)
+	if a.last != "" || a.aim != "" {
+		var lines []string
+		if a.last != "" && (a.aim == "" || a.m.Phase != machine.Risk && a.m.Phase != machine.Flip) {
+			lines = wrap(a.last, 14.5*u, bold, w)
+		}
+		if a.aim != "" {
+			lines = append(lines, wrap(a.aim, 14.5*u, bold, w)...)
+		}
 		ly := by - float64(len(lines)-1)*18*u - 16*u
 		if ly > y+2*u {
 			for i, line := range lines {

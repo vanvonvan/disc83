@@ -99,6 +99,7 @@ const (
 	EvAuto   // N: 1 on, 0 off
 	EvPress  // N: button
 	EvEmpty  // Start without money
+	EvAimed  // a player pressed Risiko, N: Off
 )
 
 // Event is something that happened in a step.
@@ -139,6 +140,8 @@ type Machine struct {
 	DrawIs  int
 	DrawEnd int
 	Climb   bool
+	Off     int  // how far the last press of Risiko was from the light, in ticks: early below 0, late above
+	Held    int  // when it was in time: how long the light had been on
 	Shown   bool // the rung of this game's win, or the 00, stays lit
 
 	Stats Stats
@@ -305,7 +308,10 @@ func (m *Machine) Press(b Button) {
 		}
 		switch {
 		case m.Phase == Risk && s == m.Side:
-			m.flip()
+			if m.T < 0 {
+				break // the lights don't run yet
+			}
+			m.aim()
 		case m.running():
 			m.AutoRisk[s] = !m.AutoRisk[s]
 			m.emit(EvAuto, bit(m.AutoRisk[s]))
@@ -625,11 +631,17 @@ func (m *Machine) offer(p Prize) {
 
 func (m *Machine) risk() {
 	if m.AutoRisk[m.Side] && m.Played == 0 && m.Prize().Money > 0 && m.T >= ticksOwnRisk {
-		m.flip()
+		m.Off, m.Held = 0, 0
+		m.flip(m.rng.IntN(2) == 0) // the automatic doesn't look: its chance is even
 		return
 	}
-	if m.T >= 0 && m.T%BlinkTicks == 0 && m.T < ticksRisk-3 {
-		m.emit(EvOffer, (m.T/BlinkTicks)%2)
+	if m.T >= 0 && m.T < ticksRisk-3 {
+		switch m.T % (2 * BlinkTicks) {
+		case 0:
+			m.emit(EvOffer, 0)
+		case m.dark():
+			m.emit(EvOffer, 1)
+		}
 	}
 	if m.T >= ticksRisk {
 		m.take()
@@ -644,8 +656,37 @@ func (m *Machine) RiskLeftOver() float64 {
 	return 1 - float64(max(m.T, 0))/ticksRisk
 }
 
-func (m *Machine) flip() {
-	m.Climb = m.rng.IntN(2) == 0 // an even chance, always
+// LitTicks is how long the next step is lit in each turn of the two lights. The
+// more there is to win the shorter it is, but never too short to hit.
+func (m *Machine) LitTicks() int { return max(BlinkTicks+1-max(m.Level, 1), 12) }
+
+// dark is how long the 00 is lit, which comes first in each turn.
+func (m *Machine) dark() int { return 2*BlinkTicks - m.LitTicks() }
+
+// PrizeLit reports whether the higher step is lit now, and not the 00.
+func (m *Machine) PrizeLit() bool {
+	return m.Phase == Risk && m.T >= 0 && m.T%(2*BlinkTicks) >= m.dark()
+}
+
+// aim is a player's press: it takes what is lit.
+func (m *Machine) aim() {
+	in, dark := m.T%(2*BlinkTicks), m.dark()
+	m.Off, m.Held = 0, 0
+	lit := m.PrizeLit()
+	switch {
+	case lit:
+		m.Held = in - dark
+	case m.T < 2*BlinkTicks || in >= dark/2: // nearer to the next light
+		m.Off = in - dark
+	default:
+		m.Off = in + 1
+	}
+	m.flip(lit)
+	m.emit(EvAimed, m.Off)
+}
+
+func (m *Machine) flip(climb bool) {
+	m.Climb = climb
 	m.Stats.RiskN++
 	m.enter(Flip)
 	m.emit(EvFlip, 0)
@@ -748,7 +789,6 @@ func (m *Machine) Lamps() Lamps {
 	if m.Games > 0 {
 		l.Series = 1
 	}
-	blink := m.T < 0 || m.T/BlinkTicks%2 == 1
 	for i := range l.Window {
 		l.Window[i] = 1
 		if m.Phase == Idle && m.Credit < Price {
@@ -803,7 +843,10 @@ func (m *Machine) Lamps() Lamps {
 		}
 	case Risk:
 		l.Ladder[m.Side][m.Level] = 1
-		if blink {
+		if m.T < 0 {
+			break // the note before the first two: neither is lit
+		}
+		if m.PrizeLit() {
 			l.Ladder[m.Side][m.Level+1] = 1
 			l.Button[RiskLeft+Button(m.Side)*(RiskRight-RiskLeft)] = 1
 		} else {

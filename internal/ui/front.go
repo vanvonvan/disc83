@@ -228,7 +228,7 @@ Drei Sonnen ergeben eine Ausspielung von Sonderspielen: ohne DISC-Zeichen rechts
 Jeder Betrag und jedes gestreifte Feld in der Mitte gewinnt 3,- DM. Wird kein Gewinn erzielt, bleibt der Zähler auf 1 stehen, bis 3,- DM gewonnen sind.
 Bei 13 oder 17 genügt eine Sonne in der Mitte.`,
 	`Risiko
-Leuchten ein Gewinn und das Feld 00 im Wechsel, wählt die Risiko-Taste eines von beiden mit gleicher Chance (1:1).
+Leuchten ein Gewinn und das Feld 00 im Wechsel, gewinnt die Risiko-Taste das Feld, das gerade leuchtet (1:1).
 Teil-Gewinn-Übernahme
 Ab 5 Sonderspielen übernimmt die mittlere Stop-Taste einmal je Spiel die Hälfte.
 Hinweise
