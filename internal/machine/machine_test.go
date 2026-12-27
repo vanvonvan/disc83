@@ -354,15 +354,8 @@ func TestWinIsTakenByItself(t *testing.T) {
 			n++
 		}
 	}
-	want := 0
-	for from := 0; from < ticksRisk-3; from += m.dark() + m.LitTicks() {
-		want++
-		if from+m.dark() < ticksRisk-3 {
-			want++
-		}
-	}
-	if n != want || want < 9 {
-		t.Errorf("the two notes came %d times, want %d", n, want)
+	if n != 12 {
+		t.Errorf("the two notes came %d times, want 12", n)
 	}
 	until(t, m, func() bool { return m.Phase == Rest })
 	if m.Credit != 240 {
@@ -567,7 +560,7 @@ func TestTheLightDecides(t *testing.T) {
 	before, dark := 99, 0
 	for level := 1; level < len(Ladders[LeftSide])-1; level++ {
 		on := 0
-		turn := litTicks[level] + darkTicks[level]
+		const turn = 2 * BlinkTicks
 		for tick := range 6 * turn {
 			m := at(LeftSide, level)
 			m.T = tick
@@ -600,7 +593,7 @@ func TestTheLightDecides(t *testing.T) {
 		if on > before || on < 5 {
 			t.Errorf("step %d is lit for %d ticks, the one below for %d", level, on, before)
 		}
-		if off := turn - on; off <= dark {
+		if off := turn - on; off < dark {
 			t.Errorf("step %d: 00 is lit for %d ticks, one below for %d", level, off, dark)
 		} else {
 			dark = off
@@ -626,7 +619,7 @@ func steady(sd float64, seed uint64) player {
 		}
 		if last != m.Stats.RiskN { // aim at the middle of the second light
 			last = m.Stats.RiskN
-			mid := float64(2*m.dark()) + 1.5*float64(m.LitTicks())
+			mid := 3*BlinkTicks + 0.5*float64(m.LitTicks())
 			when = int(max(1, mid+r.NormFloat64()*sd*60))
 		}
 		if m.T == when {
@@ -657,6 +650,34 @@ func TestClimbingToTheTop(t *testing.T) {
 		t.Logf("off by %.2f s: %.1f%% of climbs reach the top", c.sd, 100*share)
 		if share < c.lo || share > c.hi {
 			t.Errorf("off by %.2f s: %.1f%% reach the top", c.sd, 100*share)
+		}
+	}
+}
+
+// The notes keep the beat of the recording on every step, whatever the lights do.
+func TestTheBeatNeverChanges(t *testing.T) {
+	for _, side := range []Side{LeftSide, RightSide} {
+		for level := 1; level < len(Ladders[side])-1; level++ {
+			m := at(side, level)
+			m.T = -1
+			for tick := range 230 {
+				got := -1
+				for _, e := range m.Step() {
+					if e.Kind == EvOffer {
+						got = e.N
+					}
+				}
+				want := -1
+				if tick%BlinkTicks == 0 {
+					want = tick / BlinkTicks % 2
+				}
+				if got != want {
+					t.Fatalf("side %d, step %d, tick %d: note %d, want %d", side, level, tick, got, want)
+				}
+				if got == 1 && !m.PrizeLit() || got == 0 && m.PrizeLit() {
+					t.Fatalf("side %d, step %d: the light doesn't come with its note", side, level)
+				}
+			}
 		}
 	}
 }

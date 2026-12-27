@@ -50,12 +50,12 @@ var rulesBook = []topic{
 		{"No ladder", "A win of 3 DM is paid at once if more than 9 special games are left, unless the middle sun helped. The top of a ladder is always paid at once."},
 	}},
 	{"Risk: climbing", []entry{
-		{"The lights", "Your win stays lit. The next step up and 00 light up in turn."},
+		{"The lights", "Your win stays lit. The next step up and 00 light up in turn. The next step comes with the higher note."},
 		{"Climb", "Press the yellow Risiko button on that side while the next step is lit: {riskLeft} for the left ladder, {riskRight} for the right one. You climb one step."},
 		{"Lose", "Press while 00 is lit, and the win is gone. The card says how much too early or too late you were."},
 		{"Take it", "The right Stop {stop} takes the win. If you do nothing for four seconds, you get it too."},
 		{"Take half", "From 5 special games on, the middle Stop {half} puts about half aside, once a game. Those are safe. With 25 you keep 13 and risk 12."},
-		{"Higher up", "With each step the next one is lit for less time, and 00 for longer."},
+		{"Higher up", "With each step the next one goes out sooner, and 00 is lit for longer. The beat of the notes stays the same."},
 	}},
 	{"Three suns", []entry{
 		{"What to see", "A sun in the upper left, the middle and the upper right window. Now look at the two lower windows: how many show the small DISC sign?"},

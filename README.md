@@ -107,7 +107,7 @@ make install    # on a Mac: put it in Applications
 - **0.30 and 0.40 DM** start a draw on the yellow part of a ladder.
 - **Risk:** the next step and 00 light up in turn. Your press takes the one that is lit, and the card on the left says
   how many seconds early or late it was. The higher you are, the shorter the step is lit
-  (0.27 s at first, 0.08 s at the top) and the longer the 00.
+  (0.27 s at first, 0.08 s at the top) and the longer the 00. It always lights up with the higher note.
 - **Three suns** draw special games: on the right ladder, on the left with one DISC sign below, in the ring with two.
 - **Each disc has its own Stop**, and it stands half a second after you press. Press early and it is remembered.
 - **In a special game** a striped field in the middle pays 3 DM.
@@ -124,7 +124,8 @@ Three things could not be read or heard there, and are guesses:
 - the exact chance of each stop of a disc: here every stop is equally likely.
 
 One thing is different on purpose: here the light that is lit when you press Risiko decides. In the recording it
-doesn't seem to, as presses on the same note won and lost. The Risiko-Automatik still has an even chance.
+doesn't seem to, as presses on the same note won and lost, and a patent of the maker from 1984 lets a random generator
+decide. The notes keep the even beat of the recording on every step. The Risiko-Automatik still has an even chance.
 
 If you never risk, or leave it to the automatic, the machine gives back about 88 to 93 of every 100 DM. If you always
 risk without looking, you get back very little; if you hit the light every time, over 400. `make payback` plays 60,000

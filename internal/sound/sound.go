@@ -199,11 +199,11 @@ func (e *Engine) Events(evs []machine.Event, m *machine.Machine) {
 			e.note(Rungs[min(ev.N, len(Rungs)-1)].PickUp, 0, machine.PickUp-1)
 		case machine.EvOffer:
 			r := Rungs[min(max(m.Level, 1), len(Rungs)-1)]
-			f, on := r.Low, offerOn
-			if ev.N == 1 { // as long as its light allows
-				f, on = r.High, offerOn*float64(m.LitTicks())/20
+			f := r.Low
+			if ev.N == 1 {
+				f = r.High
 			}
-			e.note(f, 0, on)
+			e.note(f, 0, offerOn)
 		case machine.EvLost:
 			e.hush(piezo)
 			e.tune(LoseTune, 0, loseNote, 17)

@@ -641,13 +641,8 @@ func (m *Machine) risk() {
 		m.flip(m.rng.IntN(2) == 0) // the automatic doesn't look: its chance is even
 		return
 	}
-	if m.T >= 0 && m.T < ticksRisk-3 {
-		switch m.inTurn() {
-		case 0:
-			m.emit(EvOffer, 0)
-		case m.dark():
-			m.emit(EvOffer, 1)
-		}
+	if m.T >= 0 && m.T%BlinkTicks == 0 && m.T < ticksRisk-3 {
+		m.emit(EvOffer, (m.T/BlinkTicks)%2)
 	}
 	if m.T >= ticksRisk {
 		m.take()
@@ -662,41 +657,36 @@ func (m *Machine) RiskLeftOver() float64 {
 	return 1 - float64(max(m.T, 0))/ticksRisk
 }
 
-// How long the next step is lit in each turn of the two lights, and the 00
-// before it, for every step at stake. The more there is to win, the shorter the
-// one and the longer the other.
-var (
-	litTicks  = [...]int{1: 16, 13, 11, 9, 8, 7, 6, 5, 5}
-	darkTicks = [...]int{1: 22, 25, 28, 31, 34, 38, 41, 45, 48}
-)
+// The two notes of a risk take turns evenly on every step, as on the recording:
+// BlinkTicks each, the low one first. The next step lights up with the high note.
+// The more there is to win, the sooner it goes out again; else the 00 is lit.
+var litTicks = [...]int{1: 16, 13, 11, 9, 8, 7, 6, 5, 5}
 
-func (m *Machine) step() int { return min(max(m.Level, 1), len(litTicks)-1) }
-
-// LitTicks is how long the next step is lit.
-func (m *Machine) LitTicks() int { return litTicks[m.step()] }
-
-func (m *Machine) dark() int { return darkTicks[m.step()] }
-
-// inTurn is how far the present turn of the two lights has come.
-func (m *Machine) inTurn() int { return m.T % (m.dark() + m.LitTicks()) }
+// LitTicks is how long the next step is lit in each turn.
+func (m *Machine) LitTicks() int { return litTicks[min(max(m.Level, 1), len(litTicks)-1)] }
 
 // PrizeLit reports whether the higher step is lit now, and not the 00.
 func (m *Machine) PrizeLit() bool {
-	return m.Phase == Risk && m.T >= 0 && m.inTurn() >= m.dark()
+	in := m.T%(2*BlinkTicks) - BlinkTicks
+	return m.Phase == Risk && m.T >= 0 && in >= 0 && in < m.LitTicks()
 }
 
 // aim is a player's press: it takes what is lit.
 func (m *Machine) aim() {
-	in, dark := m.inTurn(), m.dark()
+	const turn = 2 * BlinkTicks
+	in := m.T%turn - BlinkTicks // since this turn's light came on
 	m.Off, m.Held = 0, 0
 	lit := m.PrizeLit()
-	switch {
-	case lit:
-		m.Held = in - dark
-	case m.T < dark || in >= dark/2: // nearer to the next light
-		m.Off = in - dark
-	default:
-		m.Off = in + 1
+	if lit {
+		m.Held = in
+	} else {
+		early, late := -in, in+turn-m.LitTicks()+1 // to this turn's light, and since the last one
+		if in > 0 {
+			early, late = early+turn, late-turn
+		}
+		if m.Off = late; early < late || m.T < BlinkTicks {
+			m.Off = -early
+		}
 	}
 	m.flip(lit)
 	m.emit(EvAimed, m.Off)
