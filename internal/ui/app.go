@@ -324,6 +324,8 @@ func (a *App) fetch() {
 func (a *App) press(b machine.Button) {
 	a.v.press[b] = 1
 	switch {
+	case b == machine.Start && a.m.Phase == machine.Rest && a.m.Credit >= machine.Price && !a.m.Quick:
+		a.say("The next game starts by itself: a game lasts at least 15 seconds.", 150)
 	case b == machine.StopAll && a.m.Phase == machine.SpinMiddle && !a.m.Wheels[machine.Middle].Stopping:
 		a.say("The middle disc has its own Stop: the middle button ("+a.binds.short(actHalf)+").", 150)
 	case b == machine.StopHalf && a.m.Phase == machine.SpinRight && !a.m.Wheels[machine.Right].Stopping:
@@ -482,11 +484,17 @@ func (a *App) tell(e machine.Event) {
 	case machine.EvHalf:
 		a.last = fmt.Sprintf("%d special games are safe.", e.N)
 	case machine.EvAuto:
-		on := "off"
-		if e.N == 1 {
-			on = "on"
+		b, on := machine.Button(e.N/2), e.N%2 == 1
+		switch {
+		case b == machine.Start && on:
+			a.say("Start automatic on: the left disc turns again by itself, unless it shows a sun. Press Start again to end it.", 330)
+		case b == machine.Start:
+			a.say("Start automatic off: you decide again.", 150)
+		case on:
+			a.say("Risiko automatic on: the machine gambles money by itself. Press the button again to end it.", 330)
+		default:
+			a.say("Risiko automatic off: you decide again.", 150)
 		}
-		a.say("Automatic "+on+".", 100)
 	case machine.EvEmpty:
 		a.say("A game costs 0.30 DM. Put in a coin first.", 150)
 	}

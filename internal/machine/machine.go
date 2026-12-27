@@ -96,7 +96,7 @@ const (
 	EvSeriesEnd
 	EvCoin   // N: its value
 	EvPayout // N: pfennigs
-	EvAuto   // N: 1 on, 0 off
+	EvAuto   // N: twice the button, and 1 if its automatic is now on
 	EvPress  // N: button
 	EvEmpty  // Start without money
 	EvAimed  // a player pressed Risiko, N: Off
@@ -270,9 +270,9 @@ func (m *Machine) Press(b Button) {
 			m.emit(EvEmpty, 0)
 		case m.Phase == Rest && m.Quick && m.Credit >= Price:
 			m.begin()
-		case m.running():
+		case m.switching(m.AutoStart):
 			m.AutoStart = !m.AutoStart
-			m.emit(EvAuto, bit(m.AutoStart))
+			m.emit(EvAuto, autoN(Start, m.AutoStart))
 		}
 	case StopAll:
 		switch m.Phase {
@@ -312,16 +312,22 @@ func (m *Machine) Press(b Button) {
 				break // the lights don't run yet
 			}
 			m.aim()
-		case m.running():
+		case m.switching(m.AutoRisk[s]):
 			m.AutoRisk[s] = !m.AutoRisk[s]
-			m.emit(EvAuto, bit(m.AutoRisk[s]))
+			m.emit(EvAuto, autoN(b, m.AutoRisk[s]))
 		}
 	}
 }
 
-// running reports whether the discs are at play. Only then do buttons switch
-// an automatic, so that one press too many on a ladder does nothing.
-func (m *Machine) running() bool { return m.Phase >= SpinLeft && m.Phase <= SpinMiddle }
+// switching reports whether a button switches its automatic now. That only works
+// while discs turn. Switching one on needs the middle disc to be the last: earlier,
+// Start is pressed to turn the left disc again, and a moment too early or too
+// late must do nothing.
+func (m *Machine) switching(on bool) bool {
+	return m.Phase == SpinMiddle || on && m.Phase >= SpinLeft && m.Phase < SpinMiddle
+}
+
+func autoN(b Button, on bool) int { return int(b)*2 + bit(on) }
 
 func bit(b bool) int {
 	if b {
@@ -636,7 +642,7 @@ func (m *Machine) risk() {
 		return
 	}
 	if m.T >= 0 && m.T < ticksRisk-3 {
-		switch m.T % (2 * BlinkTicks) {
+		switch m.inTurn() {
 		case 0:
 			m.emit(EvOffer, 0)
 		case m.dark():
@@ -656,27 +662,38 @@ func (m *Machine) RiskLeftOver() float64 {
 	return 1 - float64(max(m.T, 0))/ticksRisk
 }
 
-// LitTicks is how long the next step is lit in each turn of the two lights. The
-// more there is to win the shorter it is, but never too short to hit.
-func (m *Machine) LitTicks() int { return max(BlinkTicks+1-max(m.Level, 1), 12) }
+// How long the next step is lit in each turn of the two lights, and the 00
+// before it, for every step at stake. The more there is to win, the shorter the
+// one and the longer the other.
+var (
+	litTicks  = [...]int{1: 16, 13, 11, 9, 8, 7, 6, 5, 5}
+	darkTicks = [...]int{1: 22, 25, 28, 31, 34, 38, 41, 45, 48}
+)
 
-// dark is how long the 00 is lit, which comes first in each turn.
-func (m *Machine) dark() int { return 2*BlinkTicks - m.LitTicks() }
+func (m *Machine) step() int { return min(max(m.Level, 1), len(litTicks)-1) }
+
+// LitTicks is how long the next step is lit.
+func (m *Machine) LitTicks() int { return litTicks[m.step()] }
+
+func (m *Machine) dark() int { return darkTicks[m.step()] }
+
+// inTurn is how far the present turn of the two lights has come.
+func (m *Machine) inTurn() int { return m.T % (m.dark() + m.LitTicks()) }
 
 // PrizeLit reports whether the higher step is lit now, and not the 00.
 func (m *Machine) PrizeLit() bool {
-	return m.Phase == Risk && m.T >= 0 && m.T%(2*BlinkTicks) >= m.dark()
+	return m.Phase == Risk && m.T >= 0 && m.inTurn() >= m.dark()
 }
 
 // aim is a player's press: it takes what is lit.
 func (m *Machine) aim() {
-	in, dark := m.T%(2*BlinkTicks), m.dark()
+	in, dark := m.inTurn(), m.dark()
 	m.Off, m.Held = 0, 0
 	lit := m.PrizeLit()
 	switch {
 	case lit:
 		m.Held = in - dark
-	case m.T < 2*BlinkTicks || in >= dark/2: // nearer to the next light
+	case m.T < dark || in >= dark/2: // nearer to the next light
 		m.Off = in - dark
 	default:
 		m.Off = in + 1

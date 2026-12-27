@@ -201,7 +201,7 @@ func (e *Engine) Events(evs []machine.Event, m *machine.Machine) {
 			r := Rungs[min(max(m.Level, 1), len(Rungs)-1)]
 			f, on := r.Low, offerOn
 			if ev.N == 1 { // as long as its light allows
-				f, on = r.High, offerOn*float64(m.LitTicks())/machine.BlinkTicks
+				f, on = r.High, offerOn*float64(m.LitTicks())/20
 			}
 			e.note(f, 0, on)
 		case machine.EvLost:

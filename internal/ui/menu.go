@@ -237,8 +237,8 @@ func (m *menu) updateKeys(a *App, in *input) {
 var how = []struct{ title, text string }{
 	{"What you want", "Three suns. They bring special games, and in those every striped field pays 3 DM."},
 	{"A game", "It costs 0.30 DM. Three discs stop: left, right, middle. An amount counts in the upper or the lower window. Three equal amounts win it. The sun in the middle stands for any amount; alone it counts as 0.30."},
-	{"Your part", "Turn the left disc again if it shows no sun. Stop the other two early if you like: that is luck, never timing."},
-	{"Risk", "A win lights up on a ladder. The next step and 00 light up in turn. Press Risiko while the step is lit to climb; on 00 all is lost. Higher up, the step is lit a little shorter. The right Stop takes the win. From 5 special games on, the middle Stop keeps about half, once a game."},
+	{"Your part", "Press Start to begin, and again while it is lit to turn the left disc once more, unless it shows a sun. Stop the other two early if you like: that is luck, never timing."},
+	{"Risk", "A win lights up on a ladder. The next step and 00 light up in turn. Press Risiko while the step is lit to climb; on 00 all is lost. Higher up, the step is lit shorter and 00 longer. The right Stop takes the win. From 5 special games on, the middle Stop keeps about half, once a game."},
 	{"Suns", "The small DISC signs below them choose the draw: none, the right ladder; one, the left ladder; two, the ring in the middle. With 13 or 17 special games left, the sun in the middle alone is enough."},
 	{"The money", "It is play money. If you never risk, the machine gives back about 90 of every 100 DM. Good timing on the ladders beats it. Some of its odds can't be read any more and are guesses."},
 }

@@ -218,9 +218,9 @@ func (a *App) hint() hint {
 			h = a.special()
 		}
 	case machine.Again:
-		h = hint{"Again?", "You can turn the left disc once more. A sun up there is worth keeping.", []keyHint{{actStart, "turn it again"}}}
+		h = hint{"Again?", "You can turn the left disc once more: press while Start is lit. Keep it if it shows a sun.", []keyHint{{actStart, "turn it again"}}}
 		if m.AutoStart {
-			h.text = "The automatic turns the left disc again unless it shows a sun."
+			h.text = "The Start automatic is on: it turns the left disc again unless it shows a sun. Press Start on the middle disc to end it."
 			h.keys = nil
 		}
 	case machine.SpinRight:
@@ -359,7 +359,7 @@ func (a *App) drawNow(dst *ebiten.Image, h hint) {
 		}
 		drawText(dst, s, cx, by+78*u, 11.5*u, body, center, hex(0xcdbb9c))
 	}
-	tail := "Press Start or Risiko while discs turn: automatic."
+	tail := "Start or Risiko on the middle disc: automatic."
 	if a.m.AutoStart || a.m.AutoRisk[0] || a.m.AutoRisk[1] {
 		tail = "Automatic on:"
 		for i, on := range []bool{a.m.AutoRisk[0], a.m.AutoStart, a.m.AutoRisk[1]} {

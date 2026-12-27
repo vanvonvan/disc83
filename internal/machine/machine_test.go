@@ -202,7 +202,7 @@ func TestChancesOfRisk(t *testing.T) {
 		lo, hi float64
 	}{
 		{"the automatic is fair", automatic, 0.47, 0.53},
-		{"not looking is a little worse", gambler, 0.42, 0.49},
+		{"not looking is worse", gambler, 0.25, 0.45},
 		{"looking wins", sharp, 1, 1},
 	} {
 		m := New(5)
@@ -354,8 +354,15 @@ func TestWinIsTakenByItself(t *testing.T) {
 			n++
 		}
 	}
-	if n != 12 {
-		t.Errorf("the two notes came %d times, want 12", n)
+	want := 0
+	for from := 0; from < ticksRisk-3; from += m.dark() + m.LitTicks() {
+		want++
+		if from+m.dark() < ticksRisk-3 {
+			want++
+		}
+	}
+	if n != want || want < 9 {
+		t.Errorf("the two notes came %d times, want %d", n, want)
 	}
 	until(t, m, func() bool { return m.Phase == Rest })
 	if m.Credit != 240 {
@@ -367,8 +374,16 @@ func TestAutomatics(t *testing.T) {
 	m := New(2)
 	m.Insert(500)
 	m.Press(Start)
-	m.Step()
-	m.Press(Start) // during the spin: switches the Start-Automatik
+	for m.Phase != SpinMiddle {
+		if m.Step(); m.Phase != Again && m.Phase != SpinMiddle {
+			m.Press(Start) // too early or too late to turn the left disc again
+			m.Press(RiskLeft)
+		}
+	}
+	if m.AutoStart || m.AutoRisk[LeftSide] {
+		t.Fatal("an automatic went on before the middle disc was the last")
+	}
+	m.Press(Start)
 	if !m.AutoStart {
 		t.Fatal("Start-Automatik is off")
 	}
@@ -549,10 +564,11 @@ func TestOnePressTooManyOnTheLadder(t *testing.T) {
 
 // Risiko takes what is lit, and says how far off the press was.
 func TestTheLightDecides(t *testing.T) {
-	before := BlinkTicks + 1
+	before, dark := 99, 0
 	for level := 1; level < len(Ladders[LeftSide])-1; level++ {
 		on := 0
-		for tick := range 12 * BlinkTicks {
+		turn := litTicks[level] + darkTicks[level]
+		for tick := range 6 * turn {
 			m := at(LeftSide, level)
 			m.T = tick
 			l := m.Lamps()
@@ -581,8 +597,13 @@ func TestTheLightDecides(t *testing.T) {
 			}
 		}
 		on /= 6 // turns
-		if on >= before || on < 12 {
+		if on > before || on < 5 {
 			t.Errorf("step %d is lit for %d ticks, the one below for %d", level, on, before)
+		}
+		if off := turn - on; off <= dark {
+			t.Errorf("step %d: 00 is lit for %d ticks, one below for %d", level, off, dark)
+		} else {
+			dark = off
 		}
 		before = on
 	}
@@ -592,5 +613,50 @@ func TestTheLightDecides(t *testing.T) {
 	m.Press(RiskLeft)
 	if m.Phase != Risk {
 		t.Error("a press before the lights counted")
+	}
+}
+
+// steady is a person who knows the rhythm and is off by sd seconds, more or less.
+func steady(sd float64, seed uint64) player {
+	r := rand.New(rand.NewPCG(seed, 5))
+	last, when := -1, 0
+	return func(m *Machine) {
+		if m.Phase != Risk {
+			return
+		}
+		if last != m.Stats.RiskN { // aim at the middle of the second light
+			last = m.Stats.RiskN
+			mid := float64(2*m.dark()) + 1.5*float64(m.LitTicks())
+			when = int(max(1, mid+r.NormFloat64()*sd*60))
+		}
+		if m.T == when {
+			m.Press(RiskLeft + Button(m.Side)*4)
+		}
+	}
+}
+
+// From the first step to the top: hard, but it can be done.
+func TestClimbingToTheTop(t *testing.T) {
+	for _, c := range []struct{ sd, lo, hi float64 }{{0.02, 0.6, 1}, {0.04, 0.15, 0.4}, {0.07, 0, 0.1}} {
+		p, top := steady(c.sd, 3), 0
+		const n = 4000
+		for i := range n {
+			m := at(LeftSide, 1)
+			m.Seed(uint64(i))
+			m.T = 0
+			for m.Phase == Risk || m.Phase == Flip {
+				p(m)
+				m.Step()
+			}
+			if m.Level == len(Ladders[LeftSide])-1 {
+				top++
+			}
+			p(&Machine{Phase: Risk, Stats: Stats{RiskN: -i - 2}}) // forget the last climb
+		}
+		share := float64(top) / n
+		t.Logf("off by %.2f s: %.1f%% of climbs reach the top", c.sd, 100*share)
+		if share < c.lo || share > c.hi {
+			t.Errorf("off by %.2f s: %.1f%% reach the top", c.sd, 100*share)
+		}
 	}
 }

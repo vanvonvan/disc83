@@ -175,6 +175,9 @@ func (v *view) update(m *machine.Machine) {
 		if to < *now {
 			r = 0.24
 		}
+		if m.Phase == machine.Risk { // what is lit counts now, so it must show
+			r = 0.85
+		}
 		*now += (to - *now) * r
 	}
 	for s := range want.Ladder {

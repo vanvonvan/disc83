@@ -105,12 +105,13 @@ make install    # on a Mac: put it in Applications
 - **Three equal amounts** win that amount, in the upper or lower windows. The sun in the middle stands for any amount.
 - **0.30 and 0.40 DM** start a draw on the yellow part of a ladder.
 - **Risk:** the next step and 00 light up in turn. Your press takes the one that is lit, and the card on the left says
-  how many seconds early or late it was. The higher you are, the shorter the step is lit: 0.33 s at first, 0.20 s at
-  the top.
+  how many seconds early or late it was. The higher you are, the shorter the step is lit
+  (0.27 s at first, 0.08 s at the top) and the longer the 00.
 - **Three suns** draw special games: on the right ladder, on the left with one DISC sign below, in the ring with two.
 - **Each disc has its own Stop**, and it stands half a second after you press. Press early and it is remembered.
 - **In a special game** a striped field in the middle pays 3 DM.
-- **Start or Risiko while the discs turn** switches that button's automatic on or off.
+- **Start or Risiko while only the middle disc turns** switches that button's automatic on or off. The Start automatic
+  turns the left disc again unless it shows a sun; the Risiko automatic gambles money up to 2 or 3 special games.
 
 ## What is true, and what is a guess
 
