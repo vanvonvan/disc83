@@ -452,11 +452,20 @@ func TestStopStopsAtOnce(t *testing.T) {
 				m.Step()
 			}
 			ticks := 0
+			last := Speed
 			for m.Wheels[c.disc].Turning {
+				from := m.Wheels[c.disc].Pos
+				early := m.Early[c.disc] // it may skip ahead in this step
 				m.Step()
 				ticks++
+				if v := m.Wheels[c.disc].Pos - from; m.Wheels[c.disc].Turning && !early {
+					if v > last+1e-9 {
+						t.Fatalf("disc %d speeds up from %.3f to %.3f", c.disc, last, v)
+					}
+					last = v
+				}
 			}
-			if ticks > 42 {
+			if ticks > 36 {
 				t.Fatalf("disc %d, pressed in phase %d: stands after %d ticks", c.disc, c.at, ticks)
 			}
 			seen[m.Wheels[c.disc].Stop()]++

@@ -50,7 +50,6 @@ type Wheel struct {
 	Target   float64
 	From     float64
 	T        int
-	Rate     float64 // how fast it runs to where it stops
 }
 
 // Stop is where the disc stands.
@@ -193,7 +192,6 @@ func (m *Machine) Mend() {
 	}
 	for i := range m.Wheels {
 		w := &m.Wheels[i]
-		w.Rate = min(max(w.Rate, 0), 1)
 		if !(w.Pos >= 0 && w.Pos < 1e6) || w.Stopping && !(w.Target >= w.Pos-1 && w.Target < w.Pos+30) {
 			bad = true
 		}
@@ -378,12 +376,13 @@ func (m *Machine) brake(d int) {
 	}
 	w.Stopping = true
 	w.Target = math.Ceil(w.Pos) + 2 + float64(m.rng.IntN(Stops))
-	w.Rate = Speed
 	m.emit(EvBrake, d)
 }
 
-// halt stops a disc for a player, who wants to see it stand at once: however
-// far it has to run, it takes about half a second. Every stop is as likely.
+// halt stops a disc for a player, who wants to see it brake at once and never
+// speed up. The way to a stop is short, so the luck comes first: the disc skips
+// a random number of whole stops. The fields still lie where they lay, and at
+// full speed they are a blur, so it doesn't show. Every stop is as likely.
 func (m *Machine) halt(d int) {
 	w := &m.Wheels[d]
 	m.Early[d] = false
@@ -391,8 +390,8 @@ func (m *Machine) halt(d int) {
 		return
 	}
 	w.Stopping = true
-	w.Target = math.Ceil(w.Pos) + 1 + float64(m.rng.IntN(Stops))
-	w.Rate = max(Speed, (w.Target-w.Pos)/22)
+	w.Pos += float64(m.rng.IntN(Stops))
+	w.Target = math.Ceil(w.Pos) + 2
 	m.emit(EvBrake, d)
 }
 
@@ -406,7 +405,7 @@ func (m *Machine) turn(d int) {
 		return
 	}
 	left := w.Target - w.Pos
-	w.Pos += min(max(w.Rate, Speed), max(left*0.2, 0.012))
+	w.Pos += min(Speed, max(left*0.2, 0.012))
 	if w.Target-w.Pos < 0.02 {
 		w.Pos = math.Mod(w.Target, Stops)
 		w.Turning, w.Stopping = false, false
