@@ -322,6 +322,12 @@ func (a *App) fetch() {
 
 func (a *App) press(b machine.Button) {
 	a.v.press[b] = 1
+	switch {
+	case b == machine.StopAll && a.m.Phase == machine.SpinMiddle && !a.m.Wheels[machine.Middle].Stopping:
+		a.say("The middle disc has its own Stop: the middle button ("+a.binds.short(actHalf)+").", 150)
+	case b == machine.StopHalf && a.m.Phase == machine.SpinRight && !a.m.Wheels[machine.Right].Stopping:
+		a.say("That stops the middle disc next. The right one has the right Stop ("+a.binds.short(actStop)+").", 150)
+	}
 	a.m.Press(b)
 }
 

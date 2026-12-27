@@ -315,7 +315,7 @@ func (v *view) drawDisc(dst *ebiten.Image, d int, w *machine.Wheel, x, y float64
 	if w.Turning {
 		speed := machine.Speed
 		if w.Stopping {
-			speed = min(speed, (w.Target-w.Pos)*0.2)
+			speed = min(max(speed, w.Rate), (w.Target-w.Pos)*0.2)
 		}
 		if n = int(math.Ceil(speed * 40)); n < 1 {
 			n = 1

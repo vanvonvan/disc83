@@ -105,6 +105,7 @@ make install    # on a Mac: put it in Applications
 - **Three equal amounts** win that amount, in the upper or lower windows. The sun in the middle stands for any amount.
 - **0.30 and 0.40 DM** start a draw on the yellow part of a ladder.
 - **Three suns** draw special games: on the right ladder, on the left with one DISC sign below, in the ring with two.
+- **Each disc has its own Stop**, and it stands half a second after you press. Press early and it is remembered.
 - **In a special game** a striped field in the middle pays 3 DM.
 - **Start or Risiko while the discs turn** switches that button's automatic on or off.
 

@@ -425,3 +425,46 @@ func TestSavedAndDamaged(t *testing.T) {
 		}
 	}
 }
+
+// A disc stands soon after its Stop is pressed, also when that was too early,
+// and every stop is as likely, whenever it is pressed.
+func TestStopStopsAtOnce(t *testing.T) {
+	for _, c := range []struct {
+		disc int
+		b    Button
+		at   Phase
+	}{{Right, StopAll, SpinRight}, {Middle, StopHalf, SpinMiddle}, {Right, StopAll, SpinLeft}, {Right, StopAll, Again}, {Middle, StopHalf, SpinRight}, {Middle, StopHalf, SpinLeft}} {
+		var seen [Stops]int
+		const n = 6000
+		for i := range n {
+			m := New(uint64(i))
+			m.Insert(100)
+			m.Press(Start)
+			for m.Phase != c.at {
+				m.Step()
+			}
+			m.Press(c.b)
+			turn := SpinRight
+			if c.disc == Middle {
+				turn = SpinMiddle
+			}
+			for m.Phase != turn {
+				m.Step()
+			}
+			ticks := 0
+			for m.Wheels[c.disc].Turning {
+				m.Step()
+				ticks++
+			}
+			if ticks > 42 {
+				t.Fatalf("disc %d, pressed in phase %d: stands after %d ticks", c.disc, c.at, ticks)
+			}
+			seen[m.Wheels[c.disc].Stop()]++
+		}
+		for s, k := range seen {
+			if k < n/Stops*8/10 || k > n/Stops*12/10 {
+				t.Errorf("disc %d, phase %d: stop %d came %d times of %d", c.disc, c.at, s, k, n)
+			}
+		}
+	}
+}

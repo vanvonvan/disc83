@@ -50,6 +50,7 @@ type Wheel struct {
 	Target   float64
 	From     float64
 	T        int
+	Rate     float64 // how fast it runs to where it stops
 }
 
 // Stop is where the disc stands.
@@ -110,9 +111,10 @@ type Event struct {
 
 // Machine is everything about it. It can be saved as it is.
 type Machine struct {
-	Credit int // Münzspeicher, in pfennigs
-	Games  int // Sonderspiele
-	Tray   int // paid out and not yet taken
+	Early  [3]bool // a disc whose Stop was pressed before its turn
+	Credit int     // Münzspeicher, in pfennigs
+	Games  int     // Sonderspiele
+	Tray   int     // paid out and not yet taken
 
 	Phase  Phase
 	T      int // ticks in this phase
@@ -191,6 +193,7 @@ func (m *Machine) Mend() {
 	}
 	for i := range m.Wheels {
 		w := &m.Wheels[i]
+		w.Rate = min(max(w.Rate, 0), 1)
 		if !(w.Pos >= 0 && w.Pos < 1e6) || w.Stopping && !(w.Target >= w.Pos-1 && w.Target < w.Pos+30) {
 			bad = true
 		}
@@ -272,15 +275,22 @@ func (m *Machine) Press(b Button) {
 		}
 	case StopAll:
 		switch m.Phase {
+		case SpinLeft, SpinLeft2:
+			m.Early[Right] = true
+		case Again: // on with it: the left disc stays
+			m.Early[Right] = true
+			m.enter(SpinRight)
 		case SpinRight:
-			m.brake(Right)
+			m.halt(Right)
 		case Risk:
 			m.take()
 		}
 	case StopHalf:
 		switch {
+		case m.Phase >= SpinLeft && m.Phase <= SpinRight:
+			m.Early[Middle] = true
 		case m.Phase == SpinMiddle:
-			m.brake(Middle)
+			m.halt(Middle)
 		case m.CanHalve():
 			aside, _ := m.Halves()
 			m.Banked += aside
@@ -342,6 +352,7 @@ func (m *Machine) begin() {
 	m.Banked, m.OwedDM, m.OwedSG = 0, 0, 0
 	m.Result = Result{}
 	m.GameT = 0
+	m.Early = [3]bool{}
 	for i := range m.Wheels {
 		m.Wheels[i].Turning, m.Wheels[i].Stopping = true, false
 		m.Wheels[i].Pos = math.Mod(math.Round(m.Wheels[i].Pos), Stops)
@@ -367,6 +378,21 @@ func (m *Machine) brake(d int) {
 	}
 	w.Stopping = true
 	w.Target = math.Ceil(w.Pos) + 2 + float64(m.rng.IntN(Stops))
+	w.Rate = Speed
+	m.emit(EvBrake, d)
+}
+
+// halt stops a disc for a player, who wants to see it stand at once: however
+// far it has to run, it takes about half a second. Every stop is as likely.
+func (m *Machine) halt(d int) {
+	w := &m.Wheels[d]
+	m.Early[d] = false
+	if !w.Turning || w.Stopping {
+		return
+	}
+	w.Stopping = true
+	w.Target = math.Ceil(w.Pos) + 1 + float64(m.rng.IntN(Stops))
+	w.Rate = max(Speed, (w.Target-w.Pos)/22)
 	m.emit(EvBrake, d)
 }
 
@@ -380,7 +406,7 @@ func (m *Machine) turn(d int) {
 		return
 	}
 	left := w.Target - w.Pos
-	w.Pos += min(Speed, max(left*0.2, 0.012))
+	w.Pos += min(max(w.Rate, Speed), max(left*0.2, 0.012))
 	if w.Target-w.Pos < 0.02 {
 		w.Pos = math.Mod(w.Target, Stops)
 		w.Turning, w.Stopping = false, false
@@ -430,6 +456,9 @@ func (m *Machine) Step() []Event {
 			m.enter(SpinRight)
 		}
 	case SpinRight:
+		if m.Early[Right] {
+			m.halt(Right)
+		}
 		if m.T == ticksRight {
 			m.brake(Right)
 		}
@@ -437,6 +466,9 @@ func (m *Machine) Step() []Event {
 			m.enter(SpinMiddle)
 		}
 	case SpinMiddle:
+		if m.Early[Middle] {
+			m.halt(Middle)
+		}
 		if m.T == ticksMiddle {
 			m.brake(Middle)
 		}
@@ -727,6 +759,11 @@ func (m *Machine) Lamps() Lamps {
 			} else if m.T/BlinkTicks%2 == 1 {
 				l.Window[i] = 0.55
 			}
+		}
+	}
+	for d, b := range map[int]Button{Right: StopAll, Middle: StopHalf} {
+		if m.Early[d] {
+			l.Button[b] = weak // remembered
 		}
 	}
 	switch m.Phase {

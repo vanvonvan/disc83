@@ -225,10 +225,16 @@ func (a *App) hint() hint {
 		}
 	case machine.SpinRight:
 		h = hint{"The right disc", "You can stop it early. Where it stops is luck, not timing.", []keyHint{{actStop, "stop it"}}}
+		if m.Wheels[machine.Right].Stopping {
+			h.keys = nil
+		}
 	case machine.SpinMiddle:
 		h = hint{"The middle disc", "It decides. Its sun stands for any amount.", []keyHint{{actHalf, "stop it"}}}
 		if m.Played > 0 {
 			h.text = "A striped field, or three equal amounts, and you win 3 DM."
+		}
+		if m.Wheels[machine.Middle].Stopping {
+			h.keys = nil
 		}
 	case machine.Judged, machine.Draw:
 		h = hint{"A draw", "The lights run and choose what you get.", nil}
