@@ -267,7 +267,7 @@ func (m *Machine) Press(b Button) {
 			m.emit(EvEmpty, 0)
 		case m.Phase == Rest && m.Quick && m.Credit >= Price:
 			m.begin()
-		default:
+		case m.running():
 			m.AutoStart = !m.AutoStart
 			m.emit(EvAuto, bit(m.AutoStart))
 		}
@@ -306,12 +306,16 @@ func (m *Machine) Press(b Button) {
 		switch {
 		case m.Phase == Risk && s == m.Side:
 			m.flip()
-		case m.Phase != Risk && m.Phase != Flip:
+		case m.running():
 			m.AutoRisk[s] = !m.AutoRisk[s]
 			m.emit(EvAuto, bit(m.AutoRisk[s]))
 		}
 	}
 }
+
+// running reports whether the discs are at play. Only then do buttons switch
+// an automatic, so that one press too many on a ladder does nothing.
+func (m *Machine) running() bool { return m.Phase >= SpinLeft && m.Phase <= SpinMiddle }
 
 func bit(b bool) int {
 	if b {

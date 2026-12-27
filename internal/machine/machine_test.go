@@ -477,3 +477,43 @@ func TestStopStopsAtOnce(t *testing.T) {
 		}
 	}
 }
+
+// Pressing on when a ladder has ended must not switch an automatic.
+func TestOnePressTooManyOnTheLadder(t *testing.T) {
+	ends := map[bool]int{}
+	for seed := range uint64(300) {
+		m := New(seed)
+		m.Insert(500)
+		m.Press(Start)
+		for range 4000 {
+			if m.Phase == Risk || m.Phase == Flip {
+				b := RiskLeft
+				if m.Side == RightSide {
+					b = RiskRight
+				}
+				for m.Phase == Risk || m.Phase == Flip {
+					m.Press(b)
+					for _, e := range m.Step() {
+						if e.Kind == EvLost || e.Kind == EvTaken {
+							ends[e.Kind == EvLost]++
+						}
+					}
+				}
+				for m.Phase > SpinMiddle { // and on, until the next game or none
+					for x := range NumButtons {
+						m.Press(x)
+					}
+					m.Step()
+				}
+				if m.AutoStart || m.AutoRisk[0] || m.AutoRisk[1] {
+					t.Fatalf("seed %d: an automatic went on after the ladder", seed)
+				}
+				break
+			}
+			m.Step()
+		}
+	}
+	if len(ends) < 2 {
+		t.Errorf("only one kind of end was seen: %v", ends)
+	}
+}

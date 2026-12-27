@@ -9,7 +9,7 @@
 # VERSION: shown in Finder and by `disc83 --version`.
 APPDIR  ?= /Applications
 TRASH   ?= $(HOME)/.Trash
-VERSION ?= 1.0.2
+VERSION ?= 1.0.3
 
 GOFILES = $(shell find . -name '*.go' -not -path './.*') go.mod go.sum $(wildcard internal/ui/*.kage)
 
